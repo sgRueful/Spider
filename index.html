@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=20">
+<link rel="stylesheet" href="common.css?v=21">
 <style>
 body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar))}
 .hub header{background:none;width:100%;max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
@@ -28,6 +28,13 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 .mf i{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font:800 16px/1 system-ui,sans-serif;font-style:normal;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.11));box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
 .mf i.o{background:rgba(0,0,0,.24);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
 .mf i svg{width:17px;height:17px;color:var(--acc)}
+.sk{display:grid;place-content:center;grid-template-columns:repeat(7,28px);grid-auto-rows:28px}
+.sk i{position:relative;font-style:normal;background:rgba(0,0,0,.24)}
+.sk i.w{background:none}.sk i.w::before{content:"";position:absolute;inset:1px;border-radius:5px;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1))}
+.sk i.g::after{content:"";position:absolute;inset:32%;border-radius:50%;border:2px solid var(--acc)}
+.sk i.b::before{content:"";position:absolute;inset:3px;border-radius:4px;background:linear-gradient(180deg,#d9a566,#a8743c);box-shadow:inset 0 0 0 2px rgba(70,38,12,.45)}
+.sk i.b.g::before{background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#000));box-shadow:0 0 8px var(--acc)}.sk i.b.g::after{display:none}
+.sk i.p::before{content:"";position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8ee,#e9dccb 60%,#c9b9a4);box-shadow:0 0 0 2px var(--acc)}
 .mf .n1{color:#86c8ff}.mf .n2{color:#8fe3a0}.mf .n3{color:#ffad86}
 .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
 .tile{background:rgba(20,3,9,.42);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
@@ -88,6 +95,17 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
         <div class="lvls" id="nMn"><button data-s="1">Новичок</button><button data-s="2">Любитель</button><button data-s="4">Профи</button></div>
       </div>
     </article>
+    <article class="tile">
+      <div class="art sk" id="aSk"></div>
+      <h2>Сокобан</h2>
+      <p class="desc">Толкайте ящики на отмеченные места. Тянуть нельзя — думайте наперёд.</p>
+      <p class="st" id="sSk"></p>
+      <div class="acts">
+        <button class="go" id="cSk" hidden>Продолжить</button>
+        <p class="cap">Наборы уровней</p>
+        <div class="lvls" id="nSk"><button data-s="1">Разминка</button><button data-s="2">Склад</button><button data-s="4">Мастер</button></div>
+      </div>
+    </article>
   </section>
   <section class="more">
     <button data-t="me">Статистика</button>
@@ -96,7 +114,7 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=20"></script>
+<script src="common.js?v=21"></script>
 <script>
 {
 // Картинки на плитках — настоящие карты из игры
@@ -120,6 +138,11 @@ const FLAGSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCo
 $('aMn').innerHTML=[...MF].map(ch=>ch==='c'?'<i></i>':ch==='f'?`<i>${FLAGSVG}</i>`:ch==='o'||ch==='0'?'<i class="o"></i>':`<i class="o n${ch}">${ch}</i>`).join('');
 
 const MNKEY='mines-level',mnLevel=()=>ML[lsGet(MNKEY,1)]?lsGet(MNKEY,1):1;
+// Картинка «Сокобана»: кусочек склада
+const SK=['#######','#  .  #','# @$ *#','#######'].join('');
+$('aSk').innerHTML=[...SK].map(ch=>`<i class="${{'#':'w','.':'g','$':'b','*':'b g','@':'p'}[ch]||''}"></i>`).join('');
+function skDone(set){return Object.keys((lsGet('sokoban-prog-v1:'+(P.cur||''),{}).done||{})[set]||{}).length}
+
 function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&!sv.S.lost&&sv.S.moves>0?sv.S:null}
 function line(k){
   const r=summary(games(P.cur))[k];
@@ -128,8 +151,10 @@ function line(k){
 }
 function draw(){
   updChip();
-  const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines');
-  $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;
+  const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines'),sk=saved('sokoban');
+  $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;$('cSk').hidden=!sk;
+  if(sk)$('cSk').textContent=`Продолжить · ${sk.set==='c'?'свой набор':SKS[sk.set]}, уровень ${sk.n}`;
+  $('sSk').innerHTML='Пройдено: '+[1,2,4].map(n=>`${SKS[n].toLowerCase()} <b>${skDone(n)}</b>`).join(', ')+` <small>из ${SK_N}</small>`;
   if(sp)$('cSp').textContent=`Продолжить · ${LV[sp.n]}, ${sp.moves} ${plural(sp.moves,'ход','хода','ходов')}`;
   if(fc)$('cFc').textContent=`Продолжить · ${fc.moves} ${plural(fc.moves,'ход','хода','ходов')}, ${fmt(fc.time)}`;
   if(mn)$('cMn').textContent=`Продолжить · ${ML[mn.n].name}, ${fmt(mn.time)}`;
@@ -144,6 +169,8 @@ $('cFc').onclick=()=>go('freecell');
 document.querySelectorAll('#nSp button').forEach(b=>b.onclick=()=>go('spider',+b.dataset.s));
 $('nFc').onclick=()=>go('freecell',4);
 $('cMn').onclick=()=>go('mines');
+$('cSk').onclick=()=>go('sokoban');
+document.querySelectorAll('#nSk button').forEach(b=>b.onclick=()=>go('sokoban',+b.dataset.s));
 document.querySelectorAll('#nMn button').forEach(b=>b.onclick=()=>{lsSet(MNKEY,+b.dataset.s);go('mines',+b.dataset.s)});
 document.querySelectorAll('.more button[data-t]').forEach(b=>b.onclick=()=>openPnl(b.dataset.t));
 $('bSet').onclick=openSet;
@@ -152,7 +179,7 @@ addEventListener('keydown',e=>{overlayKey(e)});
 webPattern();
 mountUI({
   game:'hub',
-  variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider'),mn=saved('mines');return l==='freecell'?'freecell:4':l==="mines"?"mines:"+(mn?mn.n:mnLevel()):'spider:'+(sp?sp.n:4)},
+  variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider'),mn=saved('mines');return l==='freecell'?'freecell:4':l==="mines"?"mines:"+(mn?mn.n:mnLevel()):l==='sokoban'?'sokoban:'+((saved('sokoban')||{}).set>0?saved('sokoban').set:1):'spider:'+(sp?sp.n:4)},
   save(){},
   reload:draw,
   newGame(){},

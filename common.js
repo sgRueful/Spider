@@ -5,22 +5,25 @@
 const SUPA={url:'https://wfqnlssvxtpenboyuiqb.supabase.co',key:'sb_publishable_RXr0_ubNcTTry2xy-PUmmQ_72w5QWUe'};
 
 // sec — раздел главного экрана: cards — пасьянсы, solo — Solo Leveling
-const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'}};
+const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'},sokoban:{page:'sokoban.html',name:'Сокобан',sec:'solo'}};
 const HUB='./';
-const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1'};
+const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1',sokoban:'sokoban-save-v1'};
 const PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1',LASTKEY='solitaire-last',AKEY='spider-alias-v1';
 const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
 // «Сапёр»: уровень хранится в поле suits (1, 2, 4), как число мастей у «Паука»
 const ML={1:{name:'Новичок',w:9,h:9,m:10},2:{name:'Любитель',w:16,h:16,m:40},4:{name:'Профи',w:30,h:16,m:99}};
+// «Сокобан»: наборы уровней (номер набора — в поле suits), в каждом SK_N уровней; рекорд — самый дальний пройденный уровень
+const SKS={1:'Разминка',2:'Склад',4:'Мастер'},SK_N=20;
 const VARIANTS=[
   {k:'spider:4',game:'spider',suits:4,label:'Паук · 4 масти',short:'Паук 4'},
   {k:'spider:2',game:'spider',suits:2,label:'Паук · 2 масти',short:'Паук 2'},
   {k:'spider:1',game:'spider',suits:1,label:'Паук · 1 масть',short:'Паук 1'},
   {k:'freecell:4',game:'freecell',suits:4,label:'FreeCell',short:'FreeCell'},
-  ...[1,2,4].map(n=>({k:'mines:'+n,game:'mines',suits:n,label:'Сапёр · '+ML[n].name,short:'Сапёр · '+ML[n].name.toLowerCase()}))
+  ...[1,2,4].map(n=>({k:'mines:'+n,game:'mines',suits:n,label:'Сапёр · '+ML[n].name,short:'Сапёр · '+ML[n].name.toLowerCase()})),
+  ...[1,2,4].map(n=>({k:'sokoban:'+n,game:'sokoban',suits:n,label:'Сокобан · '+SKS[n],short:'Сокобан · '+SKS[n].toLowerCase()}))
 ];
-// Чем меряется рекорд: score — больше очков, moves — меньше ходов, time — быстрее
-const BEST={spider:'score',freecell:'moves',mines:'time'};
+// Чем меряется рекорд: score — больше очков, moves — меньше ходов, time — быстрее, level — дальше пройденный уровень (score)
+const BEST={spider:'score',freecell:'moves',mines:'time',sokoban:'level'};
 const $=id=>document.getElementById(id);
 
 function lsGet(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}}
@@ -190,7 +193,16 @@ mines:{t:'Сапёр',h:`<p class="lead">На поле спрятаны мины
 </ul>`,ctl:`<li><b>Нажатие</b> открывает клетку, <b>долгое нажатие</b> или правая кнопка мыши ставит флажок.</li>
 <li>Кнопка <b>Флажок</b> меняет их местами: нажатие ставит флажок, долгое — открывает.</li>
 <li>Нажатие на цифру, вокруг которой уже стоят все флажки, открывает остальных соседей.</li>
-<li><b>Подсказка</b> показывает клетку, которая точно без мины, если её можно вычислить.</li>`}};
+<li><b>Подсказка</b> показывает клетку, которая точно без мины, если её можно вычислить.</li>`},
+sokoban:{t:'Сокобан',h:`<p class="lead">Вы — кладовщик на складе. Цель — расставить все ящики на отмеченные места.</p>
+<ul>
+<li>Ящик можно только <b>толкать</b>, и только один за раз. Тянуть нельзя.</li>
+<li>Ящик в углу или у стены без цели уже не вытащить — думайте наперёд. Ошиблись — <b>Отменить</b>.</li>
+<li>Следующий уровень открывается, когда пройден предыдущий. Наборы: «Разминка», «Склад», «Мастер»; в «Своём наборе» можно играть уровни, вставленные текстом.</li>
+<li>Рекорд — самый дальний пройденный уровень набора. Меньше ходов — лучше, лучший результат по каждому уровню запоминается.</li>
+</ul>`,ctl:`<li><b>Смахивание</b> по полю, стрелки или WASD — шаг в эту сторону.</li>
+<li><b>Нажатие</b> на свободную клетку — кладовщик сам дойдёт туда; на ящик рядом с ним — толкнёт его.</li>
+<li><b>Отменить</b> (или Z) — шаг назад, <b>Заново</b> (или R) — уровень сначала.</li>`}};
 function openRules(){
   const r=RULES[HK.game];if(!r)return;
   if(!$('rules')){
@@ -291,12 +303,12 @@ function summary(list){
     const a=list.filter(g=>vkey(g)===v.k),w=a.filter(g=>g.won),b=BEST[v.game];
     const time=w.length?Math.min(...w.map(g=>g.seconds)):null;
     o[v.k]={games:a.length,wins:w.length,time,
-      best:!w.length?null:b==='moves'?Math.min(...w.map(g=>g.moves)):b==='time'?time:Math.max(...w.map(g=>g.score))};
+      best:!w.length?null:b==='moves'?Math.min(...w.map(g=>g.moves)):b==='time'?time:Math.max(...w.map(g=>g.score))}; // score и level — наибольший score
   }
   return o;
 }
 // Рекорд строкой: «1104», «87 ходов», «1:23»
-function bestText(game,b){return b==null?'—':BEST[game]==='moves'?`${b} ${plural(b,'ход','хода','ходов')}`:BEST[game]==='time'?fmt(b):String(b)}
+function bestText(game,b){return b==null?'—':BEST[game]==='moves'?`${b} ${plural(b,'ход','хода','ходов')}`:BEST[game]==='time'?fmt(b):BEST[game]==='level'?`уровень ${b}`:String(b)}
 
 // ---------- Supabase ----------
 function queue(t,row){const q=lsGet(QKEY,{players:[],games:[]});q[t].push(row);lsSet(QKEY,q);sync()}
@@ -313,6 +325,7 @@ function api(path,opt){
 const post=(t,rows)=>api(t+'?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});
 // Запись выбрасывается, только если она сама испорчена (нарушает проверки таблицы).
 // Любая другая ошибка — запись остаётся в очереди до следующей попытки.
+const NEWGAMES=['mines','sokoban'];
 const broken=e=>['23514','22P02','23502','22001','22003'].includes(e.code);
 let syncing=false;
 async function sync(){
@@ -327,8 +340,8 @@ async function sync(){
       catch(e){
         if(e.status!==400&&e.status!==409)throw e;
         done=[];
-        // Партии «Сапёра» не выбрасываем: пока supabase.sql не обновлён, база их не примет, но они дождутся
-        for(const r of rows){try{await post(t,[r]);done.push(r.id)}catch(e2){if(broken(e2)&&!(r.game==='mines'&&e2.code==='23514'))done.push(r.id);else if(!broken(e2))throw e2}}
+        // Партии новых игр не выбрасываем: пока supabase.sql не обновлён, база их не примет, но они дождутся
+        for(const r of rows){try{await post(t,[r]);done.push(r.id)}catch(e2){if(broken(e2)&&!(NEWGAMES.includes(r.game)&&e2.code==='23514'))done.push(r.id);else if(!broken(e2))throw e2}}
       }
       const q=lsGet(QKEY,{players:[],games:[]}),ids=new Set(done);
       q[t]=q[t].filter(r=>!ids.has(r.id));lsSet(QKEY,q);
@@ -363,6 +376,9 @@ function mountUI(hooks){
     </div></div>
     <div class="grp" data-sec="solo"><h4>Сапёр</h4><div class="lv">
       ${[1,2,4].map(n=>`<button data-g="mines" data-s="${n}"><b class="sz">${ML[n].w}×${ML[n].h}</b><span>${ML[n].name}</span><small></small></button>`).join('')}
+    </div></div>
+    <div class="grp" data-sec="solo"><h4>Сокобан</h4><div class="lv">
+      ${[1,2,4].map(n=>`<button data-g="sokoban" data-s="${n}"><b class="sz">${'▪'.repeat(n===4?3:n)}</b><span>${SKS[n]}</span><small></small></button>`).join('')}
     </div></div>
     <button id="dMenu">На главный экран</button>
   </div>
@@ -472,7 +488,7 @@ function openDlg(opts){
   document.querySelectorAll('#dlg .lv button').forEach(b=>{
     const k=b.dataset.g+':'+b.dataset.s,r=st[k];
     b.classList.toggle('sel',k===opts.current);
-    b.querySelector('small').textContent=r.wins?`побед ${r.wins} · рекорд ${bestText(b.dataset.g,r.best)}`:'побед пока нет';
+    b.querySelector('small').textContent=BEST[b.dataset.g]==='level'?(r.best?`пройдено ${r.best} из ${SK_N}`:'ещё не начат'):r.wins?`побед ${r.wins} · рекорд ${bestText(b.dataset.g,r.best)}`:'побед пока нет';
   });
 }
 function closeDlg(){$('dlg').hidden=true}
@@ -540,7 +556,7 @@ function drawMe(){
   table(summary(list),SUPA.url?'Загружаю статистику со всех устройств…':'');
   const last=list.slice(-10).reverse();
   $('meLast').innerHTML=last.length?last.map(g=>{const v=VARIANTS.find(x=>x.k===vkey(g))||VARIANTS[0];
-    const res=!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
+    const res=!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':BEST[v.game]==='level'?`уровень ${g.score}, ${g.moves} ${plural(g.moves,'ход','хода','ходов')}`:'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
     return`<li><span>${dt(g.finished_at)} · ${v.label}</span><span>${res} · ${fmt(g.seconds)}</span></li>`}).join(''):'<li><span>Пока нет законченных партий</span></li>';
   if(!SUPA.url||!SUPA.key||!pid)return;
   (async()=>{
@@ -555,7 +571,7 @@ function drawMe(){
         const r=rows.find(x=>x.game+':'+x.suits===v.k)||{},w=wait[v.k],m=BEST[v.game];
         const time=pick(n(r.best_time),w.time,false);
         s[v.k]={games:(n(r.games)||0)+w.games,wins:(n(r.wins)||0)+w.wins,time,
-          best:m==='time'?time:m==='moves'?pick(n(r.best_moves),w.best,false):pick(n(r.best_score),w.best,true)};
+          best:m==='time'?time:m==='moves'?pick(n(r.best_moves),w.best,false):pick(n(r.best_score),w.best,true)}; // score и level
       }
       table(s,'Со всех устройств, где играл '+(p?p.name:'этот игрок')+'.');
     }catch(_){if(!$('pnl').hidden&&tab==='me'&&P.cur===pid)$('meNote').textContent='Нет связи с сервером — показаны партии этого телефона.'}
@@ -567,21 +583,22 @@ async function drawTop(){
   const local=()=>{const all=lsGet(GKEY,[]);return P.list.map(p=>{const r=summary(all.filter(g=>g.player_id===p.id))[k];
     return{player_id:p.id,name:p.name,games:r.games,wins:r.wins,best_score:r.best,best_moves:r.best,best_time:r.time}}).filter(r=>r.games)};
   const num=x=>x==null?null:Number(x),up=x=>x??1e9;
-  const cmp={score:(a,b)=>(b.best??-1e9)-(a.best??-1e9)||b.wins-a.wins,
+  const hi=(a,b)=>(b.best??-1e9)-(a.best??-1e9)||b.wins-a.wins;
+  const cmp={score:hi,level:hi,
     moves:(a,b)=>up(a.best)-up(b.best)||up(a.time)-up(b.time),
     time:(a,b)=>up(a.time)-up(b.time)||b.wins-a.wins}[mode];
   const draw=(rows,note)=>{
     rows=rows.map(r=>({player_id:r.player_id,name:r.name,games:num(r.games)||0,wins:num(r.wins)||0,best:num(mode==='moves'?r.best_moves:r.best_score),time:num(r.best_time)})).sort(cmp);
     const t=mode==='time';
     $('topNote').textContent=note;
-    $('topTab').innerHTML=`<tr><th>#</th><th class="l">Игрок</th><th>Победы</th>${t?'':`<th>${mode==='moves'?'Ходов':'Рекорд'}</th>`}<th>Время</th></tr>`+(rows.length?rows.map((r,i)=>
-      `<tr class="${mine.has(r.player_id)?'mine':''}"><td>${i+1}</td><td class="l">${esc(r.name)}</td><td>${r.wins} из ${r.games}</td>${t?'':`<td>${r.best??'—'}</td>`}<td>${r.time!=null?fmt(r.time):'—'}</td></tr>`).join(''):`<tr><td colspan="${t?4:5}" class="l">Здесь ещё никто не доиграл партию</td></tr>`);
+    $('topTab').innerHTML=`<tr><th>#</th><th class="l">Игрок</th><th>Победы</th>${t?'':`<th>${mode==='moves'?'Ходов':mode==='level'?'Уровень':'Рекорд'}</th>`}<th>Время</th></tr>`+(rows.length?rows.map((r,i)=>
+      `<tr class="${mine.has(r.player_id)?'mine':''}"><td>${i+1}</td><td class="l">${esc(r.name)}</td><td>${mode==='level'?r.wins:r.wins+' из '+r.games}</td>${t?'':`<td>${r.best??'—'}</td>`}<td>${r.time!=null?fmt(r.time):'—'}</td></tr>`).join(''):`<tr><td colspan="${t?4:5}" class="l">Здесь ещё никто не доиграл партию</td></tr>`);
   };
   if(!SUPA.url||!SUPA.key){draw(local(),'Общая таблица не подключена — показаны игроки этого телефона.');return}
   draw(local(),'Загружаю общую таблицу…');
   try{
     await sync();
-    const order={score:'best_score.desc.nullslast,wins.desc',moves:'best_moves.asc.nullslast,best_time.asc.nullslast',time:'best_time.asc.nullslast,wins.desc'}[mode];
+    const order={score:'best_score.desc.nullslast,wins.desc',level:'best_score.desc.nullslast,wins.desc',moves:'best_moves.asc.nullslast,best_time.asc.nullslast',time:'best_time.asc.nullslast,wins.desc'}[mode];
     const rows=await api(`stats?select=player_id,name,games,wins,best_score,best_moves,best_time&game=eq.${v.game}&suits=eq.${v.suits}&order=${order}&limit=50`);
     if(topK!==k||$('pnl').hidden||tab!=='top')return;
     const w=pending(),loc=local();

@@ -1,4 +1,4 @@
--- Таблицы для статистики игр («Паук», FreeCell, «Сапёр»).
+-- Таблицы для статистики игр («Паук», FreeCell, «Сапёр», «Сокобан»).
 -- Скрипт можно выполнять повторно: данные он не трогает, только дополняет таблицы.
 -- Вставить целиком в Supabase: SQL Editor → New query → Run.
 -- Игра может только добавлять игроков и партии и читать статистику;
@@ -22,11 +22,12 @@ create table if not exists public.games (
   created_at timestamptz not null default now()
 );
 
--- Какая игра: spider, freecell или mines (у старых записей — spider).
+-- Какая игра: spider, freecell, mines или sokoban (у старых записей — spider).
 -- У «Сапёра» в suits хранится уровень: 1 — новичок, 2 — любитель, 4 — профи.
+-- У «Сокобана» в suits — набор уровней (1, 2, 4), в score — номер пройденного уровня.
 alter table public.games add column if not exists game text not null default 'spider';
 alter table public.games drop constraint if exists games_game_check;
-alter table public.games add constraint games_game_check check (game in ('spider', 'freecell', 'mines'));
+alter table public.games add constraint games_game_check check (game in ('spider', 'freecell', 'mines', 'sokoban'));
 
 create index if not exists games_player_idx on public.games (player_id);
 

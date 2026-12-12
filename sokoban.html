@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Сокобан</title>
+<meta name="description" content="Сокобан: расставьте ящики по местам. Работает без интернета.">
+<meta name="theme-color" content="#26080f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="common.css?v=21">
+<style>
+#lvb{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none}
+#lvb>i{position:absolute;width:var(--cs);height:var(--cs);font-style:normal}
+.fl{background:rgba(0,0,0,.24)}
+.wl{border-radius:calc(var(--cs)*.16);background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 3px rgba(0,0,0,.35);transform:scale(.94)}
+.gl::after{content:"";position:absolute;inset:32%;border-radius:50%;border:calc(var(--cs)*.07) solid var(--acc);opacity:.9}
+.bx,.me{transition:transform .11s ease-out;z-index:2}
+.bx::before{content:"";position:absolute;inset:9%;border-radius:calc(var(--cs)*.14);background:linear-gradient(180deg,#d9a566,#a8743c);box-shadow:inset 0 0 0 calc(var(--cs)*.06) rgba(70,38,12,.45),0 3px 5px rgba(0,0,0,.4)}
+.bx::after{content:"";position:absolute;inset:24%;border:calc(var(--cs)*.05) solid rgba(70,38,12,.45);border-radius:calc(var(--cs)*.06);background:linear-gradient(45deg,transparent 46%,rgba(70,38,12,.45) 46%,rgba(70,38,12,.45) 54%,transparent 54%)}
+.bx.on::before{background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#000));box-shadow:inset 0 0 0 calc(var(--cs)*.06) rgba(0,0,0,.25),0 0 calc(var(--cs)*.35) var(--acc)}
+.bx.on::after{border-color:rgba(0,0,0,.28);background:linear-gradient(45deg,transparent 46%,rgba(0,0,0,.28) 46%,rgba(0,0,0,.28) 54%,transparent 54%)}
+.me::before{content:"";position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8ee,#e9dccb 60%,#c9b9a4);box-shadow:0 0 0 calc(var(--cs)*.05) var(--acc),0 3px 6px rgba(0,0,0,.45)}
+.me b{position:absolute;top:40%;width:12%;height:14%;border-radius:50%;background:#2a1a1e;transition:transform .11s}
+.me b:first-child{left:33%}.me b:last-child{right:33%}
+.me.L b{transform:translateX(-60%)}.me.R b{transform:translateX(60%)}.me.U b{transform:translateY(-70%)}.me.D b{transform:translateY(60%)}
+.me.bump{animation:bump .18s}
+@keyframes bump{50%{filter:brightness(1.4)}}
+#lvb.won .bx.on::before{animation:shine .9s ease-in-out 2}
+@keyframes shine{50%{filter:brightness(1.35)}}
+/* окно уровней */
+.lgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.lgrid button{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;font-size:18px;font-weight:600}
+.lgrid small{font-size:11px;font-weight:400;color:var(--mute)}
+.lgrid .ok{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.lgrid .ok small{color:var(--acc)}
+.lgrid .cur{border-color:var(--acc);background:var(--accs);box-shadow:0 0 0 1px var(--acc)}
+#slSeg{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row}
+#slSeg button{padding:0 4px;font-size:14px}
+#slCustom textarea{width:100%;min-height:150px;font:13px/1.15 ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,.25);color:var(--ink);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:10px;resize:vertical}
+#slCustom .row{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin:8px 0 14px}
+#sw .acts{display:grid;gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <button id="bHome" class="home" aria-label="К выбору игры"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+  <button id="bGear" class="home" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+  <button id="bInfo" class="home" aria-label="Правила"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1.2 4.2a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0zM11 11v6h2v-6z"/></svg></button>
+  <h1>Сокобан</h1>
+  <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
+  <span id="lvl"></span>
+  <div class="stats"><span>Ходы<b id="moves">0</b></span><span class="mv">Толчки<b id="pushes">0</b></span><span>Время<b id="time">0:00</b></span></div>
+</header>
+<main id="board" aria-label="Склад"><div id="lvb"></div></main>
+<nav>
+  <button id="bLevels">Уровни</button>
+  <button id="bUndo">Отменить</button>
+  <button id="bRe">Заново</button>
+  <button id="bNext">Дальше</button>
+</nav>
+<div id="sl" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="slT">
+    <button id="slX" class="x" aria-label="Закрыть">×</button>
+    <h2 id="slT">Уровни</h2>
+    <div class="seg" id="slSeg"></div>
+    <p id="slNote" class="note"></p>
+    <div id="slGrid" class="lgrid"></div>
+    <div id="slCustom" hidden>
+      <h4>Добавить уровни</h4>
+      <p class="note">Вставьте уровни в обычном текстовом формате: <b>#</b> стена, <b>$</b> ящик, <b>.</b> место для ящика, <b>*</b> ящик на месте, <b>@</b> кладовщик, <b>+</b> кладовщик на месте; уровни разделяются пустой строкой. Набор хранится только на этом телефоне.</p>
+      <textarea id="slText" spellcheck="false" placeholder="#####&#10;#@$.#&#10;#####"></textarea>
+      <div class="row"><button id="slAdd" class="go">Добавить</button><button id="slClear">Очистить</button></div>
+    </div>
+    <button id="slClose">Закрыть</button>
+  </div>
+</div>
+<div id="sw" class="ov" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="swT">
+    <button id="swX" class="x" aria-label="Закрыть">×</button>
+    <h2 id="swT">Уровень пройден!</h2>
+    <p id="swP"></p>
+    <div class="acts"><button id="swNext" class="go">Следующий уровень</button><button id="swLv">Уровни</button><button id="swHub">На главный экран</button></div>
+  </div>
+</div>
+<script src="common.js?v=21"></script>
+<script>
+{
+// «Сокобан»: ящики только толкают. Уровни — в формате XSB (# стена, $ ящик, . цель, * ящик на цели, @ игрок, + игрок на цели).
+// Наборы 1, 2, 4 — свои уровни, сгенерированные и проверенные решателем (минимум толчков указан у каждого);
+// 'c' — «Свой набор», вставленный текстом, хранится на телефоне и в статистику не идёт.
+const G='sokoban';
+const LEVELS={
+  1:[ // Разминка
+    {pushes:3,rows:["####","#  ###","#  $@#","#.   #","#    #","######"]},
+    {pushes:3,rows:[" ####"," # @#","## $##","#.   #","#    #","######"]},
+    {pushes:4,rows:["######","#    #","#  $@#","#  ###","#. #","####"]},
+    {pushes:5,rows:["#####","#   ##","#    #","##$  #"," #@ .#"," #####"]},
+    {pushes:6,rows:["  #####"," ##.  #","##   .#","# $  #","#  @  #","#######"]},
+    {pushes:6,rows:["######","#  @ #","# $ #","# # .#","#   .#","######"]},
+    {pushes:7,rows:["  #####","###@ .#","#  $  #","# $   #","## . ##"," #####"]},
+    {pushes:8,rows:["#######","#  @  #","# $ .#","#.# ###","#   #","#####"]},
+    {pushes:8,rows:[" ######"," #  . #","##  # #","#   $@#","# . $##","###  #","  ####"]},
+    {pushes:9,rows:[" ######"," #    #","##$##.#","#    .#","# $   #","##@   #"," ######"]},
+    {pushes:9,rows:[" ####","##. #","# . ###","#   $ #","# @$  #","###   #","  #####"]},
+    {pushes:10,rows:["#####","#.  ##","#.   ##","#   $ #","#   $@#","#   ###","#####"]},
+    {pushes:12,rows:["#####","#.  #","#   ###","#   $ #","#  $  #","#. @###","#####"]},
+    {pushes:10,rows:["########","#  #   #","#   .# #","#@$  # #","# $. .#","#   #  #","########"]},
+    {pushes:11,rows:["########","#   #  #","#  . $@#","#.   # #","# . $ #","#    ###","######"]},
+    {pushes:11,rows:[" #######","##     #","#   $  #","#.   . #","#@$  $##","#### .#","   ####"]},
+    {pushes:12,rows:["  ######","  #   .#","###    #","# $   #","#@$ .  #","## .#  #"," #######"]},
+    {pushes:12,rows:["########","#  #   #","# @$   #","#   $ #","#.  .###","##  .#"," #####"]},
+    {pushes:14,rows:["  ######","  #    #","###  . #","#   #  #","#.$@$.#","#  ##  #","########"]},
+    {pushes:14,rows:["####","#  ###","# $ ##","#@$ . #","#    .#","#    .#","#######"]}
+  ],
+  2:[ // Склад
+    {pushes:13,rows:["########","#  .   #","#  . # #","## # $@#","#  .$ #","#      #","########"]},
+    {pushes:13,rows:["####","#  ###","#    #","#...$###","#  $  #","###@   #","  ######"]},
+    {pushes:14,rows:[" #######"," # @# .#","##$   #","#      #","#.$.   #","##     #"," #######"]},
+    {pushes:14,rows:[" #######","##@ .. #","# $    #","#  # # #","# $    #","# $  .##","##   ##"," #####"]},
+    {pushes:14,rows:["######","#    ##","#    .##","# $    #","#@$   .#","##$   .#"," #   ###"," #####"]},
+    {pushes:14,rows:["#######","#  #  #","#  #. #","#  # .#","#  $  ##","#  $   #","###+$  #","  ######"]},
+    {pushes:15,rows:[" #######","##   . #","#.$@   #","#$ $#. #","#   #  #","#   ####","#####"]},
+    {pushes:15,rows:["########","#   #  #","#  . $ #","#  $ # #","#  ##  #","## . $+#"," #######"]},
+    {pushes:16,rows:[" #######"," #  .. #","##$#.  #","#      #","# #    #","# $  ##","###@ ##","  ####"]},
+    {pushes:16,rows:["    ####","  ### .#","###    #","#      #","#.$  . #","# $####","## @#"," ####"]},
+    {pushes:17,rows:["######","#.   #","#    ###","##  @. #"," # $  #"," ##  # #","  # $ .#","  ######"]},
+    {pushes:19,rows:[" #######"," #     #","##$   .#","# $ # .#","#  $# .#","###@   #","  ######"]},
+    {pushes:23,rows:["  ######","###  . #","#   $ #","#   @# #","# # $# #","#  #  .#","#. #   #","########"]},
+    {pushes:16,rows:["########","#      #","# .  #$##","#.   .  #","# $   $ #","####. $@#","   #   ##","   #####"]},
+    {pushes:18,rows:["######","#  . ####","#. .  $ #","##@   $ #","# $##. #","#       #","##  #   #"," ########"]},
+    {pushes:19,rows:[" ####","##  #####","#  . # .#","#    #  #","#.  ## $#","#  @$ $ #","#  $.  ##","########"]},
+    {pushes:20,rows:["####","#  ######","#.  #  +#","# .  $#$#","#    $  #","# $   . #","####    #","   ######"]},
+    {pushes:20,rows:["  ####"," ## .#","##@$ ####","# $#    #","# $    .#","# $..#  #","#   ##  #","#########"]},
+    {pushes:22,rows:["######","#. @ #","# .$###","### $  #","# $    #","#      #","#   . .#","########"]},
+    {pushes:24,rows:["#########","#     $.#","#   .  .#","# $   $##","# ####  #","#   $@# #","#. #    #","#########"]}
+  ],
+  4:[ // Мастер
+    {pushes:22,rows:["######","#    ###","#  .   ##","### # $ #","#   ##@ #","#.   .$##","##   $  #"," # $   .#"," ########"]},
+    {pushes:22,rows:[" ########"," #  .  .#"," #  .   #","## $  @##","#  ## $##","#. # $  #","#$ # #  #","#    #  #","#########"]},
+    {pushes:22,rows:["#########","#@$.    #","#$    .#","#  $   ##","#.$ .   #","####    #","   ## . #","    #  ##","    ####"]},
+    {pushes:23,rows:["#######","# .#  ###","# $#.  .#","#@$     #","##$#.   #","#  #    #","# $# ####","#    #","######"]},
+    {pushes:23,rows:[" #######"," #     ##"," #$ .   #","##@### .#","# $     #","#  $.   #","# $   . #","#########"]},
+    {pushes:24,rows:["     ####"," #####  #","## . .  #","#     $##","# .  . #","#     $##","#    $ #","#    @  #","#########"]},
+    {pushes:24,rows:["#########","#     . #","# $. $@#","# # $ ###","#  #  ###","# .## $.#","#  .    #","##   ####"," #####"]},
+    {pushes:24,rows:[" #####","##   #","#   $#","# .. ####","#. $ $  #","#  $   #","### @ ..#","  #     #","  #######"]},
+    {pushes:25,rows:["   ######","####   .#","#@$ $ # #","# $ # .#","##      #","# .     #","#    ## #","#     . #","#########"]},
+    {pushes:25,rows:["######","#. . #","#    ####","#     $@#","# # $$ #","#.   #  #","#  .##  #","#########"]},
+    {pushes:26,rows:["########","# .    ##","#    @$ #","#  ##$ #","#  .  # #","#       #","#  ## $##","##..   #"," #######"]},
+    {pushes:26,rows:["#######","#     ###","# . $ $ #","#   ##  #","#..   $ #","# .###@##","#    #$#","# $   .#","########"]},
+    {pushes:28,rows:["     ####","  ####  #","### $   #","#   . $#","#.  $# @#","#### . .#","   #$   #","   #  . #","   ######"]},
+    {pushes:29,rows:["#########","#    .$ #","# . #$  #","## # $ #","#     @##","# .   ##","#     #","### . #","  #####"]},
+    {pushes:29,rows:["   ######","####@   #","# .$#$.#","#      $#","#. .#$  #","#  #  ###","#     #","#.   ##","######"]},
+    {pushes:30,rows:["    #####","#####   #","#  #..  #","#@$ . . #","###  #  #","#  $  $##","#  $#  #","##   .  #"," ########"]},
+    {pushes:31,rows:["######","#    #","#.  $#","# .  ####","#    #  #","##   #  #"," #  $$.#"," #+$   .#"," ########"]},
+    {pushes:31,rows:["#####","#. @#####","# $   .#","# $  #  #","# $  ## #","#$     .#","#     # #","##   . .#"," ########"]},
+    {pushes:35,rows:["########","#  .   #","#  .#  ##","#  .#$ #","## #.@  #","## # ####","# $$  #","#  .   #","########"]},
+    {pushes:41,rows:["########","#  . . #","#   # $#","#  # $@##","#  # #$ #","# .  #  #","# .   $ #","##     ##"," #######"]}
+  ]
+};
+const CKEY='sokoban-custom-v1';
+const board=$('board'),lvb=$('lvb');
+const D={L:[-1,0],R:[1,0],U:[0,-1],D:[0,1]};
+let L=null,S=null,els={boxes:[],me:null},walk=null,swipe=null;
+
+const progKey=()=>'sokoban-prog-v1:'+(P.cur||'');
+const prog=()=>{const p=lsGet(progKey(),{});p.done=p.done||{};p.srv=p.srv||{};return p};
+const custom=()=>lsGet(CKEY,[]);
+const levelsOf=set=>set==='c'?custom():(LEVELS[set]||[]).map(l=>l.rows);
+const setName=set=>set==='c'?'Свой набор':SKS[set];
+const solved=(set,n)=>!!(prog().done[set]||{})[n];
+// Уровень открыт: первый, или пройден предыдущий, или пройден на другом устройстве (данные из общей базы)
+const open=(set,n)=>set==='c'||n===1||solved(set,n-1)||solved(set,n)||n<=(prog().srv[set]||0)+1;
+
+// ---------- уровень ----------
+function parse(rows){
+  rows=rows.map(r=>r.replace(/[-_]/g,' '));
+  const H=rows.length,W=Math.max(...rows.map(r=>r.length)),wall=new Set(),goals=new Set(),boxes=[];let p=-1;
+  rows.forEach((r,y)=>[...r].forEach((ch,x)=>{const i=y*W+x;
+    if(ch==='#')wall.add(i);if('.*+'.includes(ch))goals.add(i);if('$*'.includes(ch))boxes.push(i);if('@+'.includes(ch))p=i}));
+  // пол — всё, куда можно дойти от кладовщика, не проходя сквозь стены
+  const floor=new Set();if(p>=0){const st=[p];floor.add(p);while(st.length){const c=st.pop(),x=c%W,y=c/W|0;
+    for(const [dx,dy] of Object.values(D)){const X=x+dx,Y=y+dy,n=Y*W+X;if(X>=0&&Y>=0&&X<W&&Y<H&&!wall.has(n)&&!floor.has(n)){floor.add(n);st.push(n)}}}}
+  return{W,H,wall,goals,boxes,p,floor};
+}
+function validRows(rows){const l=parse(rows);return l.p>=0&&l.boxes.length>0&&l.boxes.length===l.goals.size&&l.boxes.every(b=>l.floor.has(b))&&[...l.goals].every(g=>l.floor.has(g))}
+
+function load(set,n,keep){
+  const list=levelsOf(set);
+  if(!list.length){if(set==='c'){toast('Свой набор пуст — добавьте уровни');return false}}
+  n=Math.max(1,Math.min(n,list.length));
+  L=Object.assign(parse(list[n-1]),{set,n});
+  if(keep&&keep.set===set&&keep.n===n&&keep.boxes.length===L.boxes.length)S=keep;
+  else S={game:G,set,n,boxes:L.boxes.slice(),p:L.p,moves:0,pushes:0,time:0,hist:'',won:false,face:'D'};
+  const pr=prog();pr.last=set;pr.lastN=pr.lastN||{};pr.lastN[set]=n;lsSet(progKey(),pr);
+  stopWalk();build();after();
+  return true;
+}
+function restart(){if(!S||!S.moves)return;load(L.set,L.n);toast('Уровень сначала')}
+
+// ---------- ходы ----------
+const xy=i=>[i%L.W,i/L.W|0];
+const at=(x,y)=>y*L.W+x;
+function step(dir){
+  if(S.won)return false;
+  const [dx,dy]=D[dir],[x,y]=xy(S.p),t=at(x+dx,y+dy);
+  S.face=dir;
+  if(!L.floor.has(t)){bump();return false}
+  const bi=S.boxes.indexOf(t);
+  if(bi>=0){
+    const t2=at(x+2*dx,y+2*dy);
+    if(!L.floor.has(t2)||S.boxes.includes(t2)){bump();return false}
+    S.boxes[bi]=t2;S.pushes++;S.hist+=dir;
+  }else S.hist+=dir.toLowerCase();
+  S.p=t;S.moves++;
+  if(bi>=0&&S.boxes.every(b=>L.goals.has(b)))win();
+  after();
+  return true;
+}
+function undo(){
+  if(!S||S.won||!S.hist.length){return}
+  stopWalk();
+  const c=S.hist.slice(-1),dir=c.toUpperCase(),[dx,dy]=D[dir],[x,y]=xy(S.p);
+  if(c===dir){const bi=S.boxes.indexOf(at(x+dx,y+dy));if(bi>=0){S.boxes[bi]=S.p;S.pushes--}}
+  S.p=at(x-dx,y-dy);S.moves--;S.hist=S.hist.slice(0,-1);S.face=dir;
+  after();
+}
+function bump(){els.me.classList.remove('bump');void els.me.offsetWidth;els.me.classList.add('bump')}
+
+// Дойти до клетки: кратчайший путь в обход ящиков
+function walkTo(t){
+  const prev=new Map([[S.p,null]]),q=[S.p];
+  while(q.length){const c=q.shift();if(c===t)break;const [x,y]=xy(c);
+    for(const [k,[dx,dy]] of Object.entries(D)){const n=at(x+dx,y+dy);if(L.floor.has(n)&&!S.boxes.includes(n)&&!prev.has(n)){prev.set(n,[c,k]);q.push(n)}}}
+  if(!prev.has(t))return false;
+  const path=[];for(let c=t;prev.get(c);c=prev.get(c)[0])path.unshift(prev.get(c)[1]);
+  stopWalk();
+  walk=setInterval(()=>{if(!path.length||!step(path.shift()))stopWalk()},75);
+  return true;
+}
+function stopWalk(){if(walk){clearInterval(walk);walk=null}}
+
+function tap(i){
+  if(S.won)return;
+  const [x,y]=xy(S.p),[X,Y]=xy(i),dx=X-x,dy=Y-y;
+  if(S.boxes.includes(i)){
+    if(Math.abs(dx)+Math.abs(dy)===1){stopWalk();step(dx?(dx>0?'R':'L'):(dy>0?'D':'U'))}
+    return;
+  }
+  if(L.floor.has(i)&&i!==S.p)walkTo(i);
+}
+
+// ---------- победа ----------
+function win(){
+  S.won=true;stopWalk();
+  const pr=prog(),d=pr.done[S.set]=pr.done[S.set]||{},old=d[S.n],better=!old||S.moves<old.m;
+  if(better)d[S.n]={m:S.moves,p:S.pushes,t:S.time};
+  lsSet(progKey(),pr);
+  if(S.set!=='c')recordGame({id:uid(),player_id:P.cur,game:G,suits:+S.set,won:true,score:S.n,moves:S.moves,seconds:S.time});
+  const last=S.n>=levelsOf(S.set).length;
+  setTimeout(()=>{
+    if(!S.won)return;
+    $('swT').textContent=last?'Набор пройден!':`Уровень ${S.n} пройден!`;
+    $('swP').textContent=`Ходов ${S.moves}, толчков ${S.pushes}, время ${fmt(S.time)}.`+(old?(better?` Лучше прежнего (${old.m}).`:` Лучший результат — ${old.m} ${plural(old.m,'ход','хода','ходов')}.`):'');
+    $('swNext').hidden=last;
+    $('sw').hidden=false;
+  },900);
+}
+function next(){$('sw').hidden=true;if(S.n<levelsOf(L.set).length&&open(L.set,S.n+1))load(L.set,S.n+1);else openLevels()}
+
+// ---------- отрисовка ----------
+function build(){
+  lvb.innerHTML='';els={boxes:[],me:null};
+  const frag=document.createDocumentFragment();
+  const tile=(cls,i)=>{const el=document.createElement('i');el.className=cls;const [x,y]=xy(i);el.style.transform=`translate(calc(var(--cs)*${x}),calc(var(--cs)*${y}))`;el.dataset.i=i;frag.appendChild(el);return el};
+  L.floor.forEach(i=>tile('fl'+(L.goals.has(i)?' gl':''),i));
+  L.wall.forEach(i=>{const [x,y]=xy(i);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(L.floor.has(at(x+dx,y+dy))&&x+dx>=0&&x+dx<L.W){tile('wl',i);return}});
+  els.boxes=S.boxes.map(i=>tile('bx',i));
+  els.me=tile('me',S.p);els.me.innerHTML='<b></b><b></b>';
+  lvb.appendChild(frag);
+  layout();
+}
+function layout(){
+  if(!L)return;
+  const W=board.clientWidth-20,H=board.clientHeight-20;
+  const cs=Math.max(16,Math.floor(Math.min(W/L.W,H/L.H,72)));
+  lvb.style.setProperty('--cs',cs+'px');
+  lvb.style.width=cs*L.W+'px';lvb.style.height=cs*L.H+'px';
+  lvb.style.left=Math.round((board.clientWidth-cs*L.W)/2)+'px';lvb.style.top=Math.round((board.clientHeight-cs*L.H)/2)+'px';
+}
+function render(){
+  const pos=(el,i)=>{const [x,y]=xy(i);el.style.transform=`translate(calc(var(--cs)*${x}),calc(var(--cs)*${y}))`;el.dataset.i=i};
+  S.boxes.forEach((b,k)=>{pos(els.boxes[k],b);els.boxes[k].classList.toggle('on',L.goals.has(b))});
+  pos(els.me,S.p);els.me.className='me '+S.face;
+  lvb.classList.toggle('won',S.won);
+}
+function stats(){
+  $('lvl').textContent=`${setName(L.set)} · ${L.n}`;
+  $('moves').textContent=S.moves;$('pushes').textContent=S.pushes;$('time').textContent=fmt(S.time);
+  $('bUndo').disabled=!S.hist.length||S.won;
+  $('bRe').disabled=!S.moves;
+  $('bNext').disabled=!(L.n<levelsOf(L.set).length&&open(L.set,L.n+1));
+  updChip();
+}
+function after(){render();stats();save()}
+
+function save(){if(S)lsSet(saveKey(G),{S})}
+function restore(){
+  const sv=lsGet(saveKey(G),null),s=sv&&sv.S;
+  if(s&&s.game===G&&(s.set==='c'||LEVELS[s.set])&&!s.won&&levelsOf(s.set)[s.n-1])return load(s.set,s.n,s);
+  return false;
+}
+
+// ---------- окно уровней ----------
+let slSet=1;
+function openLevels(set){
+  slSet=set||(L?L.set:1);
+  $('slSeg').innerHTML=[1,2,4,'c'].map(k=>`<button data-k="${k}" class="${String(k)===String(slSet)?'on':''}">${k==='c'?'Свой':SKS[k]}</button>`).join('');
+  const list=levelsOf(slSet),d=prog().done[slSet]||{},cnt=Object.keys(d).length;
+  $('slNote').textContent=slSet==='c'?(list.length?`Уровней: ${list.length}, пройдено ${cnt}.`:'Набор пуст.'):`Пройдено ${cnt} из ${list.length}. Число под номером — лучший результат в ходах.`;
+  $('slGrid').innerHTML=list.map((_,k)=>{const n=k+1,r=d[n],cur=L&&String(L.set)===String(slSet)&&L.n===n;
+    return`<button data-n="${n}" class="${r?'ok':''} ${cur?'cur':''}" ${open(slSet,n)?'':'disabled'}>${n}<small>${r?r.m+' ✓':open(slSet,n)?'':'🔒'}</small></button>`}).join('');
+  $('slCustom').hidden=slSet!=='c';
+  $('sl').hidden=false;
+}
+$('slSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openLevels(b.dataset.k==='c'?'c':+b.dataset.k)});
+$('slGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;$('sl').hidden=true;load(slSet,+b.dataset.n)});
+$('slX').onclick=$('slClose').onclick=()=>{$('sl').hidden=true};
+$('sl').addEventListener('click',e=>{if(e.target.id==='sl')$('sl').hidden=true});
+$('slAdd').onclick=()=>{
+  const blocks=[],cur=[];
+  for(const line of ($('slText').value+'\n').split(/\r?\n/)){
+    if(/^[ \t]*[#][#@+$*. \-_\t]*$/.test(line)&&line.includes('#'))cur.push(line.replace(/\t/g,'    ').replace(/\s+$/,''));
+    else if(cur.length){blocks.push(cur.splice(0));}
+  }
+  const ok=blocks.filter(validRows),bad=blocks.length-ok.length;
+  if(!ok.length){toast(blocks.length?'Уровни не распознаны: проверьте, что ящиков столько же, сколько мест':'Не нашёл уровней в тексте');return}
+  lsSet(CKEY,custom().concat(ok).slice(0,500));
+  $('slText').value='';
+  toast(`Добавлено уровней: ${ok.length}`+(bad?`, пропущено ${bad}`:''));
+  openLevels('c');
+};
+$('slClear').onclick=()=>{
+  if(!custom().length)return;
+  if(!confirm('Удалить все уровни своего набора с этого телефона?'))return;
+  lsSet(CKEY,[]);const pr=prog();delete pr.done.c;lsSet(progKey(),pr);
+  if(L&&L.set==='c')load(1,(prog().lastN||{})[1]||1);
+  openLevels('c');
+};
+$('swX').onclick=()=>{$('sw').hidden=true};
+$('swNext').onclick=next;
+$('swLv').onclick=()=>{$('sw').hidden=true;openLevels()};
+$('swHub').onclick=toHub;
+
+// ---------- управление: смахивание, нажатие, клавиши ----------
+lvb.addEventListener('pointerdown',e=>{if(e.button>0||!S)return;swipe={x:e.clientX,y:e.clientY,pid:e.pointerId,t:e.target.closest('i')}});
+lvb.addEventListener('pointerup',e=>{
+  if(!swipe||e.pointerId!==swipe.pid)return;
+  const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y,t=swipe.t;swipe=null;
+  if(Math.hypot(dx,dy)>22){stopWalk();step(Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U'));return}
+  // нажатие: клетка под пальцем (по координатам — ящик и кладовщик лежат поверх пола)
+  const r=lvb.getBoundingClientRect(),cs=r.width/L.W,x=Math.floor((e.clientX-r.left)/cs),y=Math.floor((e.clientY-r.top)/cs);
+  if(x>=0&&y>=0&&x<L.W&&y<L.H)tap(at(x,y));
+});
+lvb.addEventListener('pointercancel',()=>{swipe=null});
+board.addEventListener('pointerup',e=>{if(e.target===board&&!S.won)stopWalk()});
+board.addEventListener('contextmenu',e=>e.preventDefault());
+
+$('bLevels').onclick=()=>openLevels();
+$('bUndo').onclick=undo;
+$('bRe').onclick=restart;
+$('bNext').onclick=next;
+
+const KEYS={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D',KeyA:'L',KeyD:'R',KeyW:'U',KeyS:'D'};
+addEventListener('keydown',e=>{
+  if(!$('sl').hidden){if(e.key==='Escape')$('sl').hidden=true;return}
+  if(!$('sw').hidden){if(e.key==='Escape')$('sw').hidden=true;else if(e.key==='Enter')next();return}
+  if(overlayKey(e))return;
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();undo();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(KEYS[e.code]){e.preventDefault();stopWalk();step(KEYS[e.code])}
+  else if(e.code==='KeyZ'||e.code==='KeyU'||e.code==='Backspace')undo();
+  else if(e.code==='KeyR')restart();
+});
+
+setInterval(()=>{if(S&&S.moves&&!S.won&&!document.hidden){S.time++;$('time').textContent=fmt(S.time);if(S.time%15===0)save()}},1000);
+
+// Прогресс с других устройств: самый дальний пройденный уровень каждого набора из общей базы
+async function pullProgress(){
+  if(!SUPA.url||!SUPA.key||!P.cur)return;
+  try{
+    const rows=await api(`stats?select=suits,best_score&game=eq.${G}&player_id=eq.${encodeURIComponent(P.cur)}`);
+    const pr=prog();let ch=false;
+    for(const r of rows){const b=Number(r.best_score)||0;if(b>(pr.srv[r.suits]||0)){pr.srv[r.suits]=b;ch=true}}
+    if(ch){lsSet(progKey(),pr);if(L)stats();if(!$('sl').hidden)openLevels(slSet)}
+  }catch(_){}
+}
+
+webPattern();
+mountUI({
+  game:G,
+  variant:()=>G+':'+(L&&L.set!=='c'?L.set:1),
+  save,
+  reload(){S=null;if(!restore()){const pr=prog(),set=pr.last&&(pr.last==='c'||LEVELS[pr.last])?pr.last:1;load(set,(pr.lastN||{})[set]||1)||load(1,1)}pullProgress()},
+  newGame(set){openLevels(set)},
+  adopt(pid){save();stats()}
+});
+// #new-N: открыть набор N на последнем открытом уровне
+const fresh=takeNewHash();
+if(fresh&&LEVELS[fresh]){const pr=prog(),lastN=(pr.lastN||{})[fresh]||1;if(!restore()||S.set!==fresh)load(fresh,lastN)}
+else if(!restore()){const pr=prog(),set=pr.last&&(pr.last==='c'||LEVELS[pr.last])?pr.last:1;load(set,(pr.lastN||{})[set]||1)||load(1,1)}
+pullProgress();
+new ResizeObserver(layout).observe(board);
+
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
