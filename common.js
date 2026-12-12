@@ -87,7 +87,24 @@ const FELTS=[
   {id:'plum',name:'Слива',felt:'#3a1846',felt2:'#58296b',bar:'#1b0a21',box:'#25102d',mute:'#d6c2de'}
 ];
 const DECKS=[{id:'classic',name:'Классическая'},{id:'alice',name:'Алиса'}];
-let LOOK=Object.assign({back:'web',felt:'wine',deck:'classic'},lsGet(SETKEY,{}));
+let LOOK=Object.assign({back:'web',felt:'wine',deck:'classic',tap:'single',auto:'always'},lsGet(SETKEY,{}));
+// Ход по нажатию на карту: одно нажатие, двойное или выключено
+const TAPS=[{id:'single',name:'Одно нажатие'},{id:'double',name:'Двойное'},{id:'off',name:'Выключено'}];
+// FreeCell: карты сами уходят в «дом» — всегда, только когда партия уже решена, или никогда
+const AUTOS=[{id:'always',name:'Всегда'},{id:'end',name:'В конце партии'},{id:'off',name:'Никогда'}];
+let lastTap={id:null,t:0};
+function onTap(id,fn){
+  const m=LOOK.tap;
+  if(m==='off')return;
+  if(m!=='double'){fn();return}
+  const now=Date.now();
+  if(lastTap.id===id&&now-lastTap.t<450){lastTap={id:null,t:0};fn()}else lastTap={id,t:now};
+}
+// Разлёт карт по очереди; возвращает, сколько мс займёт вся анимация
+function stagger(list,step){
+  list.forEach((el,k)=>{el.style.transitionDelay=k*step+'ms';setTimeout(()=>{el.style.transitionDelay=''},k*step+480)});
+  return list.length?(list.length-1)*step+290:0;
+}
 const backOf=id=>BACKS.find(b=>b.id===id)||BACKS[0];
 const feltOf=id=>FELTS.find(f=>f.id===id)||FELTS[0];
 const backCss=b=>(b.img?`url(${b.img}) center/66% auto no-repeat,`:'')+`${svgUrl(b.svg())} center/cover no-repeat,${b.bg}`;
@@ -108,6 +125,10 @@ function openSet(){
     <h2 id="setT">Настройки</h2>
     <h4>Колода</h4>
     <div class="decks" id="setD">${DECKS.map(d=>`<button data-id="${d.id}"><span class="dk" data-deck="${d.id}"></span><span>${d.name}</span></button>`).join('')}</div>
+    <h4>Ход по нажатию на карту</h4>
+    <div class="seg3" id="setT">${TAPS.map(t=>`<button data-id="${t.id}">${t.name}</button>`).join('')}</div>
+    <h4>Карты сами уходят в «дом» <small>(FreeCell)</small></h4>
+    <div class="seg3" id="setA">${AUTOS.map(t=>`<button data-id="${t.id}">${t.name}</button>`).join('')}</div>
     <h4>Рубашка карт</h4>
     <div class="backs" id="setB">${BACKS.map(b=>`<button data-id="${b.id}"><i style="background:${esc(backCss(b))}"></i><span>${b.name}</span></button>`).join('')}</div>
     <h4>Цвет стола</h4>
@@ -126,11 +147,13 @@ function openSet(){
       lsSet(SETKEY,LOOK);applyLook();if(key==='deck')refaceAll();markSet();
       dispatchEvent(new Event('lookchange'));
     });
-    pick('setD','deck');pick('setB','back');pick('setF','felt');
+    pick('setD','deck');pick('setB','back');pick('setF','felt');pick('setT','tap');pick('setA','auto');
   }
   markSet();$('set').hidden=false;
 }
 function markSet(){
+  document.querySelectorAll('#setT button').forEach(b=>b.classList.toggle('on',b.dataset.id===LOOK.tap));
+  document.querySelectorAll('#setA button').forEach(b=>b.classList.toggle('on',b.dataset.id===LOOK.auto));
   document.querySelectorAll('#setD button').forEach(b=>b.classList.toggle('on',b.dataset.id===LOOK.deck));
   document.querySelectorAll('#setD .dk').forEach(box=>{
     if(box.firstChild)return;
@@ -301,6 +324,7 @@ function mountUI(hooks){
   $('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
   $('dMenu').onclick=toHub;
   if($('bHome'))$('bHome').onclick=toHub;
+  if($('bGear'))$('bGear').onclick=openSet;
   document.querySelectorAll('#dlg .lv button').forEach(b=>b.onclick=()=>{
     const g=b.dataset.g,s=+b.dataset.s;
     closeDlg();

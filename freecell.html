@@ -12,11 +12,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=7">
+<link rel="stylesheet" href="common.css?v=8">
 </head>
 <body>
 <header>
   <button id="bHome" class="home" aria-label="К выбору игры"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+    <button id="bGear" class="home" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
   <h1>FreeCell</h1>
   <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
   <span id="lvl">FreeCell</span>
@@ -29,7 +30,7 @@
   <button id="bHint">Подсказка</button>
   <button id="bRe">Заново</button>
 </nav>
-<script src="common.js?v=7"></script>
+<script src="common.js?v=8"></script>
 <script>
 {
 // FreeCell: 8 столбцов, 4 свободные ячейки, 4 «дома» по мастям от туза до короля.
@@ -176,24 +177,25 @@ function move(src,tgt){
   pushUndo();
   put(take(src),tgt);
   S.moves++;
-  autoPlay();
+  const ms=autoPlay();
   after();
-  if(S.found.every(f=>f.length===13))win();
+  if(S.found.every(f=>f.length===13))win(ms);
 }
 
 // Карты сами уходят в «дом», когда это ничему не мешает:
 // двойки и тузы — всегда, остальные — если обе масти другого цвета уже доросли до r-1.
 // Если все столбцы уже разложены по убыванию — собираем всё.
 function autoPlay(){
+  if(LOOK.auto==='off')return 0;
   const sorted=()=>!S.cells.some(Boolean)&&S.cols.every(col=>col.every((cd,k)=>!k||col[k-1].r>cd.r));
   const safe=cd=>cd.r<=2||S.found.every((f,s)=>(s%2===1)===red(cd)||f.length>=cd.r-1);
   const flown=[];let go=true;
   while(go){
     go=false;const all=sorted();
     const tops=[...S.cells.map((cd,i)=>cd&&{cd,src:{t:'cell',i}}),...S.cols.map((col,c)=>col.length&&{cd:col[col.length-1],src:{t:'col',c,i:col.length-1}})].filter(Boolean);
-    for(const {cd,src} of tops){if(fits(cd)&&(all||safe(cd))){put(take(src),{t:'found'});flown.push(cd);go=true;break}}
+    for(const {cd,src} of tops){if(fits(cd)&&(all||LOOK.auto==='always'&&safe(cd))){put(take(src),{t:'found'});flown.push(cd);go=true;break}}
   }
-  flown.forEach((cd,k)=>{const el=els.get(cd.id);el.style.transitionDelay=k*84+'ms';setTimeout(()=>{el.style.transitionDelay=''},k*84+480)});
+  return stagger(flown.map(cd=>els.get(cd.id)),84);
 }
 
 function doUndo(){
@@ -281,12 +283,14 @@ function restore(sv){
   return false;
 }
 
-function win(){
+// ms — сколько ещё летят последние карты: крест собирается, только когда все легли в «дом»
+function win(ms){
   S.won=true;
   record(true);
   save();stats();
-  setTimeout(render,600);
-  setTimeout(()=>openDlg({won:true,text:`Ходов ${S.moves}, время ${fmt(S.time)}. Ещё партию?`,current:G+':4'}),1600);
+  const t=(ms||0)+350;
+  setTimeout(render,t);
+  setTimeout(()=>openDlg({won:true,text:`Ходов ${S.moves}, время ${fmt(S.time)}. Ещё партию?`,current:G+':4'}),t+1100);
 }
 
 board.addEventListener('pointerdown',e=>{
@@ -311,7 +315,7 @@ function endDrag(e,cancel){
   if(!drag||e.pointerId!==drag.pid)return;
   const d=drag;drag=null;setTarget(null);
   d.list.forEach(el=>el.classList.remove('drag'));
-  if(!d.moved){if(!cancel)autoMove(d.src);return}
+  if(!d.moved){if(!cancel)onTap(d.list[0].dataset.id,()=>autoMove(d.src));return}
   const list=listOf(d.src),t=dropTarget(d.list[0]._x+e.clientX-d.sx,d.list[0]._y+e.clientY-d.sy);
   if(!cancel&&canDrop(d.src,list,t))move(d.src,t);
   else{

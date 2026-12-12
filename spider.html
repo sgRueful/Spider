@@ -12,11 +12,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=7">
+<link rel="stylesheet" href="common.css?v=8">
 </head>
 <body>
 <header>
   <button id="bHome" class="home" aria-label="К выбору игры"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+    <button id="bGear" class="home" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
   <h1>Паук</h1>
   <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
   <span id="lvl">4 масти</span>
@@ -29,7 +30,7 @@
   <button id="bHint">Подсказка</button>
   <button id="bDeal">Сдать</button>
 </nav>
-<script src="common.js?v=7"></script>
+<script src="common.js?v=8"></script>
 <script>
 {
 const G='spider',KEY=SAVEKEYS.spider;
@@ -136,11 +137,13 @@ function targetCol(x){return Math.max(0,Math.min(9,Math.round((x-L.x0)/L.step)))
 
 function pushUndo(){undo.push(JSON.parse(JSON.stringify({cols:S.cols,stock:S.stock,done:S.done,moves:S.moves,score:S.score})));if(undo.length>400)undo.shift()}
 
+let doneMs=0;
 function checkDone(t){
   const col=S.cols[t];if(col.length<13)return false;
   const run=col.slice(-13);
   for(let k=0;k<13;k++){const cd=run[k];if(!cd.up||cd.s!==run[0].s||cd.r!==13-k)return false}
   S.done.push(col.splice(-13));S.score+=100;flipTop(t);
+  doneMs=stagger(run.slice().reverse().map(cd=>els.get(cd.id)),40);
   return true;
 }
 
@@ -151,7 +154,7 @@ function move(c,i,t){
   S.moves++;S.score--;
   if(checkDone(t)&&S.done.length<8)toast('Масть собрана! +100');
   after();
-  if(S.done.length===8)win();
+  if(S.done.length===8)win(doneMs);
 }
 
 function deal(){
@@ -167,7 +170,7 @@ function deal(){
   let got=0;for(let c=0;c<10;c++)if(checkDone(c))got++;
   if(got&&S.done.length<8)toast('Масть собрана! +100');
   after();
-  if(S.done.length===8)win();
+  if(S.done.length===8)win(Math.max(doneMs,dealt.length*48+290));
 }
 
 function doUndo(){
@@ -257,12 +260,14 @@ function restore(sv){
   return false;
 }
 
-function win(){
+// ms — сколько ещё летит последняя масть: крест собирается, только когда она легла на место
+function win(ms){
   S.won=true;
   record(true);
   save();stats();
-  setTimeout(render,450);
-  setTimeout(()=>openDlg({won:true,text:`Счёт ${S.score}, ходов ${S.moves}, время ${fmt(S.time)}. Ещё партию?`,current:G+':'+S.n}),1500);
+  const t=(ms||0)+350;
+  setTimeout(render,t);
+  setTimeout(()=>openDlg({won:true,text:`Счёт ${S.score}, ходов ${S.moves}, время ${fmt(S.time)}. Ещё партию?`,current:G+':'+S.n}),t+1100);
 }
 
 board.addEventListener('pointerdown',e=>{
@@ -291,7 +296,7 @@ function endDrag(e,cancel){
   if(!drag||e.pointerId!==drag.pid)return;
   const d=drag;drag=null;setTarget(-1);
   d.list.forEach(el=>el.classList.remove('drag'));
-  if(!d.moved){if(!cancel)autoMove(d.c,d.i);return}
+  if(!d.moved){if(!cancel)onTap(d.list[0].dataset.id,()=>autoMove(d.c,d.i));return}
   const t=targetCol(d.list[0]._x+e.clientX-d.sx);
   if(!cancel&&t!==d.c&&canDrop(t,S.cols[d.c][d.i]))move(d.c,d.i,t);
   else render();
