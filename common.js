@@ -151,6 +151,38 @@ function openSet(){
   }
   markSet();$('set').hidden=false;
 }
+// ---------- правила ----------
+const RULES={
+spider:{t:'Паук',h:`<p class="lead">Две колоды, 104 карты. Цель — собрать 8 рядов от короля до туза одной масти. Собранный ряд сам уходит со стола.</p>
+<ul>
+<li>Карту кладут на карту <b>на единицу старше</b>, масть любая: 7 на 8, дама на короля.</li>
+<li>Группой переносится только ряд <b>одной масти</b> по порядку. Закрытая карта открывается, когда с неё всё убрали.</li>
+<li>В пустой столбец можно положить любую карту или ряд.</li>
+<li><b>Сдать</b> — по карте в каждый столбец, всего 5 сдач. Нельзя, пока есть пустой столбец.</li>
+<li>Счёт: в начале 500, каждый ход и отмена −1, собранный ряд +100.</li>
+<li>1, 2 или 4 масти — чем больше мастей, тем труднее.</li>
+</ul>`},
+freecell:{t:'FreeCell',h:`<p class="lead">Одна колода, все карты открыты. Цель — переложить все карты в «дом» (справа вверху): по мастям от туза до короля.</p>
+<ul>
+<li>В столбцах карты кладут <b>по убыванию с чередованием цвета</b>: красную 7 на чёрную 8.</li>
+<li>Слева вверху — 4 <b>свободные ячейки</b>, в каждую помещается одна любая карта.</li>
+<li>Берётся верхняя карта столбца. Группу по порядку можно перенести целиком, если хватает свободных ячеек и пустых столбцов.</li>
+<li>В пустой столбец можно положить любую карту.</li>
+<li><b>Заново</b> — начать эту же раздачу сначала. Почти любая раздача решается.</li>
+</ul>`}};
+function openRules(){
+  const r=RULES[HK.game];if(!r)return;
+  if(!$('rules')){
+    document.body.insertAdjacentHTML('beforeend',`<div id="rules" class="ov" hidden><div class="box wide" role="dialog" aria-modal="true" aria-labelledby="rT"><button id="rX" class="x" aria-label="Закрыть">×</button><h2 id="rT"></h2><div id="rB" class="rules"></div><h4>Управление</h4><ul class="rules"><li>Карты перетаскивают пальцем.</li><li id="rTap"></li><li><b>Подсказка</b> показывает возможный ход, <b>Отменить</b> — шаг назад.</li></ul><button id="rOk" class="go">Понятно</button></div></div>`);
+    const close=()=>{$('rules').hidden=true};
+    $('rX').onclick=close;$('rOk').onclick=close;
+    $('rules').addEventListener('click',e=>{if(e.target.id==='rules')close()});
+  }
+  $('rT').textContent=r.t;$('rB').innerHTML=r.h;
+  $('rTap').innerHTML=LOOK.tap==='off'?'Ход по нажатию выключен — это меняется в настройках (шестерёнка).':`${LOOK.tap==='double'?'Двойное нажатие':'Нажатие'} на карту отправляет её на лучшее место. Это меняется в настройках (шестерёнка).`;
+  $('rules').hidden=false;
+}
+
 function markSet(){
   document.querySelectorAll('#setT button').forEach(b=>b.classList.toggle('on',b.dataset.id===LOOK.tap));
   document.querySelectorAll('#setA button').forEach(b=>b.classList.toggle('on',b.dataset.id===LOOK.auto));
@@ -325,6 +357,7 @@ function mountUI(hooks){
   $('dMenu').onclick=toHub;
   if($('bHome'))$('bHome').onclick=toHub;
   if($('bGear'))$('bGear').onclick=openSet;
+  if($('bInfo'))$('bInfo').onclick=openRules;
   document.querySelectorAll('#dlg .lv button').forEach(b=>b.onclick=()=>{
     const g=b.dataset.g,s=+b.dataset.s;
     closeDlg();
@@ -373,6 +406,7 @@ function closeDlg(){$('dlg').hidden=true}
 function overlayKey(e){
   if(e.target.closest&&e.target.closest('input'))return true;
   if($('set')&&!$('set').hidden){if(e.key==='Escape')$('set').hidden=true;return true}
+  if($('rules')&&!$('rules').hidden){if(e.key==='Escape')$('rules').hidden=true;return true}
   if(!$('pnl').hidden){if(e.key==='Escape')closePnl();return true}
   if(!$('hello').hidden)return true;
   if(!$('dlg').hidden){if(e.key==='Escape')closeDlg();return true}
