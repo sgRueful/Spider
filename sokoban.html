@@ -16,22 +16,57 @@
 <style>
 #lvb{position:absolute;touch-action:none;user-select:none;-webkit-user-select:none}
 #lvb>i{position:absolute;width:var(--cs);height:var(--cs);font-style:normal}
-.fl{background:rgba(0,0,0,.24)}
-.wl{border-radius:calc(var(--cs)*.16);background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 3px rgba(0,0,0,.35);transform:scale(.94)}
+.fl,.dk{background:rgba(0,0,0,.24)}
+.wl{border-radius:calc(var(--cs)*.16);background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 3px rgba(0,0,0,.35)}
 .gl::after{content:"";position:absolute;inset:32%;border-radius:50%;border:calc(var(--cs)*.07) solid var(--acc);opacity:.9}
 .bx,.me{transition:transform .11s ease-out;z-index:2}
-.bx::before{content:"";position:absolute;inset:9%;border-radius:calc(var(--cs)*.14);background:linear-gradient(180deg,#d9a566,#a8743c);box-shadow:inset 0 0 0 calc(var(--cs)*.06) rgba(70,38,12,.45),0 3px 5px rgba(0,0,0,.4)}
-.bx::after{content:"";position:absolute;inset:24%;border:calc(var(--cs)*.05) solid rgba(70,38,12,.45);border-radius:calc(var(--cs)*.06);background:linear-gradient(45deg,transparent 46%,rgba(70,38,12,.45) 46%,rgba(70,38,12,.45) 54%,transparent 54%)}
-.bx.on::before{background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#000));box-shadow:inset 0 0 0 calc(var(--cs)*.06) rgba(0,0,0,.25),0 0 calc(var(--cs)*.35) var(--acc)}
-.bx.on::after{border-color:rgba(0,0,0,.28);background:linear-gradient(45deg,transparent 46%,rgba(0,0,0,.28) 46%,rgba(0,0,0,.28) 54%,transparent 54%)}
-.me::before{content:"";position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8ee,#e9dccb 60%,#c9b9a4);box-shadow:0 0 0 calc(var(--cs)*.05) var(--acc),0 3px 6px rgba(0,0,0,.45)}
-.me b{position:absolute;top:40%;width:12%;height:14%;border-radius:50%;background:#2a1a1e;transition:transform .11s}
-.me b:first-child{left:33%}.me b:last-child{right:33%}
-.me.L b{transform:translateX(-60%)}.me.R b{transform:translateX(60%)}.me.U b{transform:translateY(-70%)}.me.D b{transform:translateY(60%)}
-.me.bump{animation:bump .18s}
-@keyframes bump{50%{filter:brightness(1.4)}}
-#lvb.won .bx.on::before{animation:shine .9s ease-in-out 2}
-@keyframes shine{50%{filter:brightness(1.35)}}
+.me{z-index:3}
+#lvb.won .bx.on svg{animation:shine .9s ease-in-out 2}
+@keyframes shine{50%{filter:brightness(1.35) drop-shadow(0 0 calc(var(--cs)*.2) var(--goal))}}
+/* кладовщик: круглая голова и две белые перчатки */
+.me .bd{position:absolute;inset:15%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8ee,#eadccb 60%,#c8b6a0);box-shadow:0 0 0 calc(var(--cs)*.045) var(--acc),0 calc(var(--cs)*.05) calc(var(--cs)*.08) rgba(0,0,0,.45);animation:breathe 2.8s ease-in-out infinite;transition:translate .11s ease-out}
+.me .bd::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 20% 68%,rgba(255,110,110,.38) 0 9%,transparent 10%),radial-gradient(circle at 80% 68%,rgba(255,110,110,.38) 0 9%,transparent 10%)}
+.me b{position:absolute;top:32%;width:15%;height:20%;border-radius:50%;background:#2a1a1e;transition:translate .11s,scale .1s,height .1s;animation:blink 4.7s infinite}
+.me b::after{content:"";position:absolute;left:22%;top:16%;width:38%;height:34%;border-radius:50%;background:#fff}
+.me b:first-child{left:27%}.me b:nth-child(2){right:27%;animation-delay:.02s}
+.me u{position:absolute;left:38%;width:24%;top:62%;height:10%;border-bottom:calc(var(--cs)*.035) solid #7a3a34;border-radius:0 0 50% 50%;transition:all .12s}
+.me.L b,.me.L u{translate:-38% 0}.me.R b,.me.R u{translate:38% 0}.me.U b{translate:0 -35%}.me.U u{translate:0 -60%}.me.D b{translate:0 30%}.me.D u{translate:0 25%}
+.me.L .bd{translate:calc(var(--cs)*-.03) 0}.me.R .bd{translate:calc(var(--cs)*.03) 0}.me.U .bd{translate:0 calc(var(--cs)*-.03)}.me.D .bd{translate:0 calc(var(--cs)*.03)}
+.me em{position:absolute;width:30%;height:34%;left:-7%;top:53%;transition:transform .11s ease-out;animation:float 2.8s ease-in-out infinite;--sx:1;z-index:2}
+.me em.r{left:auto;right:-7%;--sx:-1;animation-delay:-1.4s}
+.me em svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 calc(var(--cs)*.02) calc(var(--cs)*.02) rgba(0,0,0,.35))}
+.me em.l svg{transform:scaleX(-1)}
+/* шаги: руки качаются по очереди */
+.me em.l{transform:translateY(calc(var(--cs)*.025)) rotate(8deg)}.me em.r{transform:translateY(calc(var(--cs)*-.03)) rotate(-8deg)}
+.me.s1 em.l{transform:translateY(calc(var(--cs)*-.03)) rotate(-8deg)}.me.s1 em.r{transform:translateY(calc(var(--cs)*.025)) rotate(8deg)}
+/* толчок: обе ладони упираются в ящик пальцами вперёд, глаза щурятся */
+.me.push.R em.l{transform:translate(calc(var(--cs)*.84),calc(var(--cs)*-.36)) rotate(-90deg)}.me.push.R em.r{transform:translate(calc(var(--cs)*.07),calc(var(--cs)*-.05)) rotate(-90deg)}
+.me.push.L em.r{transform:translate(calc(var(--cs)*-.84),calc(var(--cs)*-.36)) rotate(90deg)}.me.push.L em.l{transform:translate(calc(var(--cs)*-.07),calc(var(--cs)*-.05)) rotate(90deg)}
+.me.push.U em.l{transform:translate(calc(var(--cs)*.22),calc(var(--cs)*-.67)) rotate(180deg)}.me.push.U em.r{transform:translate(calc(var(--cs)*-.22),calc(var(--cs)*-.67)) rotate(180deg)}
+.me.push.D em.l{transform:translate(calc(var(--cs)*.22),calc(var(--cs)*.2))}.me.push.D em.r{transform:translate(calc(var(--cs)*-.22),calc(var(--cs)*.2))}
+.me.push.R .bd{translate:calc(var(--cs)*.07) 0}.me.push.L .bd{translate:calc(var(--cs)*-.07) 0}.me.push.U .bd{translate:0 calc(var(--cs)*-.07)}.me.push.D .bd{translate:0 calc(var(--cs)*.07)}
+.me.push b{scale:1 .4}.me.push u{height:0;top:68%;border-radius:0}
+/* удар о стену: отшатнулся, рот «о» */
+.me.L{--fx:1;--fy:0}.me.R{--fx:-1;--fy:0}.me.U{--fx:0;--fy:1}.me.D{--fx:0;--fy:-1}
+.me.bump .bd{animation:flinch .28s ease-out}
+.me.bump em{animation:gflinch .28s ease-out}
+.me.bump u{left:43%;width:14%;height:12%;top:62%;border:calc(var(--cs)*.03) solid #7a3a34;border-radius:50%}
+/* ждёт — машет рукой; победа — прыгает, руки вверх */
+.me.wave em.r{animation:wave 1.8s ease-in-out}
+.me.wave u,.me.win u{left:34%;width:32%;height:15%;top:60%;border:none;background:#7a3a34;border-radius:0 0 50% 50% / 0 0 100% 100%}
+.me.win .bd{animation:jump .55s ease-in-out 3}
+.me.win em{animation:cheer .55s ease-in-out 3 forwards}
+.me.win b{background:none;height:10%;top:36%;border-top:calc(var(--cs)*.035) solid #2a1a1e;border-radius:50% 50% 0 0;animation:none;translate:none}
+.me.win b::after{display:none}
+@keyframes breathe{50%{transform:scale(1.035,.97) translateY(calc(var(--cs)*.008))}}
+@keyframes float{50%{translate:0 calc(var(--cs)*-.025)}}
+@keyframes blink{0%,93%,100%{transform:none}95.5%{transform:scaleY(.1)}}
+@keyframes flinch{30%{transform:translate(calc(var(--fx)*var(--cs)*.09),calc(var(--fy)*var(--cs)*.09)) scale(.9)}}
+@keyframes gflinch{30%{transform:translate(calc(var(--fx)*var(--cs)*.06),calc(var(--cs)*-.12)) rotate(calc(var(--sx)*35deg))}}
+@keyframes wave{0%,100%{transform:none}15%,85%{transform:translate(calc(var(--cs)*.06),calc(var(--cs)*-.52)) rotate(180deg)}30%,60%{transform:translate(calc(var(--cs)*.06),calc(var(--cs)*-.52)) rotate(205deg)}45%,75%{transform:translate(calc(var(--cs)*.06),calc(var(--cs)*-.52)) rotate(158deg)}}
+@keyframes jump{0%,100%{transform:none}45%{transform:translateY(calc(var(--cs)*-.24)) scale(1.04,.97)}85%{transform:scale(1.06,.92)}}
+@keyframes cheer{0%,100%{transform:translate(calc(var(--sx)*var(--cs)*.02),calc(var(--cs)*-.5)) rotate(calc(180deg + var(--sx)*-16deg))}45%{transform:translate(0,calc(var(--cs)*-.7)) rotate(calc(180deg + var(--sx)*16deg))}}
+@media (prefers-reduced-motion:reduce){.me .bd,.me em,.me b{animation:none!important}}
 /* окно уровней */
 .lgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .lgrid button{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;font-size:18px;font-weight:600}
@@ -88,6 +123,7 @@
   </div>
 </div>
 <script src="common.js?v=23"></script>
+<script src="sokoban-art.js?v=1"></script>
 <script>
 {
 // «Сокобан»: ящики только толкают. Уровни — в формате XSB (# стена, $ ящик, . цель, * ящик на цели, @ игрок, + игрок на цели).
@@ -166,6 +202,10 @@ const CKEY='sokoban-custom-v1';
 const board=$('board'),lvb=$('lvb');
 const D={L:[-1,0],R:[1,0],U:[0,-1],D:[0,1]};
 let L=null,S=null,els={boxes:[],me:null},walk=null,swipe=null;
+// поза кладовщика: толкает ли сейчас, какая нога (перчатка) впереди, когда двигался последний раз
+const GLOVE='<svg viewBox="0 0 40 46"><g stroke="#3a3440" stroke-width="2.4" stroke-linejoin="round" fill="#fff"><path d="M30 17c6-2 10 2 8 7-1 4-5 5-8 4z"/><path d="M8 12H32V37a4 4 0 0 1-8 0V40a4 4 0 0 1-8 0V37a4 4 0 0 1-8 0Z"/><rect x="5" y="1" width="30" height="13" rx="6"/></g><path d="M7 7.5h26" stroke="#cfd4de" stroke-width="2.4"/><path d="M16 31v6M24 31v6" stroke="#3a3440" stroke-width="2" stroke-linecap="round"/><path d="M14 18v7M20 18v7M26 18v7" stroke="#a3a9b5" stroke-width="1.7" stroke-linecap="round"/></svg>';
+const pose={push:false,par:0,wave:false,last:Date.now(),pT:0,bT:0};
+{const st=document.createElement('style');st.textContent=SKART.css;document.head.appendChild(st)}
 
 const progKey=()=>'sokoban-prog-v1:'+(P.cur||'');
 const prog=()=>{const p=lsGet(progKey(),{});p.done=p.done||{};p.srv=p.srv||{};return p};
@@ -216,6 +256,7 @@ function step(dir){
     if(!L.floor.has(t2)||S.boxes.includes(t2)){bump();return false}
     S.boxes[bi]=t2;S.pushes++;S.hist+=dir;
   }else S.hist+=dir.toLowerCase();
+  pose.push=bi>=0;pose.par^=1;pose.wave=false;pose.last=Date.now();
   S.p=t;S.moves++;
   if(bi>=0&&S.boxes.every(b=>L.goals.has(b)))win();
   after();
@@ -227,9 +268,14 @@ function undo(){
   const c=S.hist.slice(-1),dir=c.toUpperCase(),[dx,dy]=D[dir],[x,y]=xy(S.p);
   if(c===dir){const bi=S.boxes.indexOf(at(x+dx,y+dy));if(bi>=0){S.boxes[bi]=S.p;S.pushes--}}
   S.p=at(x-dx,y-dy);S.moves--;S.hist=S.hist.slice(0,-1);S.face=dir;
+  pose.push=false;pose.par^=1;pose.wave=false;pose.last=Date.now();
   after();
 }
-function bump(){els.me.classList.remove('bump');void els.me.offsetWidth;els.me.classList.add('bump')}
+function bump(){
+  const m=els.me;pose.last=Date.now();pose.wave=false;
+  m.className='me '+S.face;void m.offsetWidth;m.classList.add('bump');
+  clearTimeout(pose.bT);pose.bT=setTimeout(()=>m.classList.remove('bump'),300);
+}
 
 // Дойти до клетки: кратчайший путь в обход ящиков
 function walkTo(t){
@@ -275,12 +321,27 @@ function next(){$('sw').hidden=true;if(S.n<levelsOf(L.set).length&&open(L.set,S.
 // ---------- отрисовка ----------
 function build(){
   lvb.innerHTML='';els={boxes:[],me:null};
+  pose.push=false;pose.wave=false;
+  const th=SKART.theme(L.set,L.n),seed=(String(L.set).charCodeAt(0)<<8)+L.n;
+  lvb.className='t-'+th;
   const frag=document.createDocumentFragment();
-  const tile=(cls,i)=>{const el=document.createElement('i');el.className=cls;const [x,y]=xy(i);el.style.transform=`translate(calc(var(--cs)*${x}),calc(var(--cs)*${y}))`;el.dataset.i=i;frag.appendChild(el);return el};
-  L.floor.forEach(i=>tile('fl'+(L.goals.has(i)?' gl':''),i));
-  L.wall.forEach(i=>{const [x,y]=xy(i);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(L.floor.has(at(x+dx,y+dy))&&x+dx>=0&&x+dx<L.W){tile('wl',i);return}});
-  els.boxes=S.boxes.map(i=>tile('bx',i));
-  els.me=tile('me',S.p);els.me.innerHTML='<b></b><b></b>';
+  const tile=(cls,i,html)=>{const el=document.createElement('i');el.className=cls;const [x,y]=xy(i);el.style.transform=`translate(calc(var(--cs)*${x}),calc(var(--cs)*${y}))`;el.dataset.i=i;if(html)el.innerHTML=html;frag.appendChild(el);return el};
+  const inb=(x,y)=>x>=0&&y>=0&&x<L.W&&y<L.H;
+  L.floor.forEach(i=>{const [x,y]=xy(i);tile('fl'+((x+y)%2?' a':'')+(L.goals.has(i)?' gl':''),i)});
+  // видимые стены — те, что касаются пола (хотя бы углом)
+  const shown=new Set();
+  L.wall.forEach(i=>{const [x,y]=xy(i);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(inb(x+dx,y+dy)&&L.floor.has(at(x+dx,y+dy)))shown.add(i)});
+  // внутренние стены (со всех сторон только пол и стены) рисуем украшениями: кусты, лужи, лава, валуны…
+  const inner=new Set([...shown].filter(i=>{const [x,y]=xy(i);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy,n=at(X,Y);if(!inb(X,Y)||!(L.floor.has(n)||L.wall.has(n)))return false}return true}));
+  const comps=[],seen=new Set();
+  inner.forEach(i=>{if(seen.has(i))return;const c=[],st=[i];seen.add(i);while(st.length){const v=st.pop();c.push(v);const [x,y]=xy(v);for(const [dx,dy] of Object.values(D)){const n=at(x+dx,y+dy);if(inb(x+dx,y+dy)&&inner.has(n)&&!seen.has(n)){seen.add(n);st.push(n)}}}comps.push(c.sort((a,b)=>a-b))});
+  const kinds=SKART.pickDeco(th,comps,seed);
+  comps.forEach((c,k)=>{const g=new Set(c);c.forEach(i=>{const [x,y]=xy(i),h=(X,Y)=>inb(X,Y)&&g.has(at(X,Y));
+    const nb={n:h(x,y-1),s:h(x,y+1),w:h(x-1,y),e:h(x+1,y),ne:h(x+1,y-1),nw:h(x-1,y-1),se:h(x+1,y+1),sw:h(x-1,y+1)};
+    tile('dk'+((x+y)%2?' a':''),i,SKART.deco(kinds[k],SKART.hash(seed,i),nb))})});
+  shown.forEach(i=>{if(!inner.has(i))tile('wl',i)});
+  els.boxes=S.boxes.map(i=>tile('bx',i,SKART.box(th,L.n)));
+  els.me=tile('me',S.p,'<span class="bd"><b></b><b></b><u></u></span><em class="l">'+GLOVE+'</em><em class="r">'+GLOVE+'</em>');
   lvb.appendChild(frag);
   layout();
 }
@@ -295,7 +356,10 @@ function layout(){
 function render(){
   const pos=(el,i)=>{const [x,y]=xy(i);el.style.transform=`translate(calc(var(--cs)*${x}),calc(var(--cs)*${y}))`;el.dataset.i=i};
   S.boxes.forEach((b,k)=>{pos(els.boxes[k],b);els.boxes[k].classList.toggle('on',L.goals.has(b))});
-  pos(els.me,S.p);els.me.className='me '+S.face;
+  pos(els.me,S.p);
+  els.me.className='me '+S.face+(pose.push&&!S.won?' push':'')+(pose.par?' s1':'')+(S.won?' win':'')+(pose.wave&&!S.won?' wave':'');
+  // толкать перестал — руки опускаются
+  clearTimeout(pose.pT);if(pose.push)pose.pT=setTimeout(()=>{pose.push=false;els.me.classList.remove('push')},260);
   lvb.classList.toggle('won',S.won);
 }
 function stats(){
@@ -388,6 +452,9 @@ addEventListener('keydown',e=>{
 });
 
 setInterval(()=>{if(S&&S.moves&&!S.won&&!document.hidden){S.time++;$('time').textContent=fmt(S.time);if(S.time%15===0)save()}},1000);
+// заскучал (полминуты без ходов) — машет рукой
+setInterval(()=>{if(!S||S.won||document.hidden||!els.me||Date.now()-pose.last<30000)return;
+  pose.last=Date.now();pose.wave=true;els.me.classList.add('wave');setTimeout(()=>{pose.wave=false;els.me&&els.me.classList.remove('wave')},1900)},1000);
 
 // Прогресс с других устройств: самый дальний пройденный уровень каждого набора из общей базы
 async function pullProgress(){
