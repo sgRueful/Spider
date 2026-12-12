@@ -70,7 +70,7 @@ main.nt .cd{transition:none!important}
 <body>
 <header>
   <h1>Паук</h1>
-  <span id="lvl">1 масть</span>
+  <span id="lvl">4 масти</span>
   <div class="stats"><span>Счёт<b id="score">500</b></span><span>Ходы<b id="moves">0</b></span><span>Время<b id="time">0:00</b></span></div>
 </header>
 <main id="board" aria-label="Игровой стол"></main>
@@ -425,7 +425,7 @@ const ro=new ResizeObserver(()=>{if(drag)return;layout();board.classList.add('nt
 webPattern();initSlots();layout();
 const sv=load();
 if(sv&&valid(sv.S)&&!sv.S.won){S=sv.S;undo=Array.isArray(sv.undo)?sv.undo:[];build(false);after()}
-else newGame(sv&&sv.S&&LV[sv.S.n]?sv.S.n:1);
+else newGame(sv&&sv.S&&LV[sv.S.n]?sv.S.n:4);
 ro.observe(board);
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
