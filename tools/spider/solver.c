@@ -10,7 +10,6 @@
 #define NC 10
 #define UPF 64
 #define ML 64
-#define MAXD 4000
 typedef struct { uint8_t len[NC]; uint8_t ns; uint8_t c[NC][ML]; } St;
 static uint8_t stock[64];
 static inline int S_(uint8_t x){return (x>>4)&3;} static inline int R_(uint8_t x){return x&15;} static inline int UP(uint8_t x){return x&UPF;}
@@ -42,16 +41,19 @@ static int total(const St*s){int t=s->ns;for(int a=0;a<NC;a++)t+=s->len[a];retur
 static int heur(const St*s){int v=total(s)*20;for(int a=0;a<NC;a++){int n=s->len[a];if(!n){v-=15;continue;}
   for(int k=0;k<n;k++){uint8_t x=s->c[a][k];if(!UP(x)){v+=8;continue;}if(k>0&&UP(s->c[a][k-1])){uint8_t p=s->c[a][k-1];if(S_(p)==S_(x)&&R_(p)==R_(x)+1)v-=2;else if(R_(p)==R_(x)+1)v+=1;else v+=4;}}}
  return v;}
-typedef struct {St s;int h;} Ch;
-typedef struct {Ch*ch;int n,k;} Fr;
-static int cmpch(const void*x,const void*y){return ((Ch*)x)->h-((Ch*)y)->h;}
-static Fr stk[MAXD];static Ch tmp[2000];
 // можно ли на открытую карту e положить ряд её масти, который уже лежит сверху какой-то колонки
 static int canJoin(const St*s,uint8_t e,int skip){if(!UP(e)||R_(e)==1)return 0;
  for(int a=0;a<NC;a++){if(a==skip)continue;int L=s->len[a];if(!L)continue;int rs=runStart(s,a);
   for(int i=rs;i<L;i++){uint8_t x=s->c[a][i];if(S_(x)==S_(e)&&R_(x)+1==R_(e)){if(i==0||!(UP(s->c[a][i-1])&&S_(s->c[a][i-1])==S_(x)&&R_(s->c[a][i-1])==R_(x)+1))return 1;}}}
  return 0;}
-static int gen(const St*s,Ch*out){int n=0;
+// поиск «сначала лучшие»: общая очередь по оценке позиции
+typedef struct {int f;uint32_t i;} HN;
+static St*pool;static HN*heap;static uint32_t npool,nheap,cap_;
+static void hpush(int f,uint32_t i){uint32_t k=nheap++;while(k){uint32_t p=(k-1)/2;if(heap[p].f<=f)break;heap[k]=heap[p];k=p;}heap[k].f=f;heap[k].i=i;}
+static HN hpop(void){HN t=heap[0],l=heap[--nheap];uint32_t k=0;for(;;){uint32_t a=2*k+1,b=a+1,m=k;int fm=l.f;if(a<nheap&&heap[a].f<fm){m=a;fm=heap[a].f;}if(b<nheap&&heap[b].f<fm)m=b;if(m==k)break;heap[k]=heap[m];k=m;}heap[k]=l;return t;}
+static int done_;
+static void add(const St*ns,int extra){if(!insert(keyof(ns)))return;if(total(ns)==0){done_=1;return;}if(npool>=cap_)return;pool[npool]=*ns;hpush(heur(ns)+extra,npool);npool++;}
+static void expand(const St*s){
  for(int a=0;a<NC;a++){int L=s->len[a];if(!L)continue;int rs=runStart(s,a);
   for(int i=rs;i<L;i++){uint8_t mv=s->c[a][i];
    int reveal=i>0&&!UP(s->c[a][i-1]),empties=i==0;
@@ -59,35 +61,21 @@ static int gen(const St*s,Ch*out){int n=0;
    for(int b=0;b<NC;b++){if(b==a)continue;int lb=s->len[b];int same=0;
     if(lb){uint8_t t=s->c[b][lb-1];if(R_(t)!=R_(mv)+1)continue;same=S_(t)==S_(mv);}
     else if(i==0)continue;
-    if(i>rs&&!same)continue;                       // ряд одной масти режем только чтобы положить на ту же масть
+    if(i>rs&&!same)continue;
     if(!same&&!reveal&&!(empties&&lb)&&!(i>0&&UP(E)&&canJoin(s,E,a)))continue;
-    if(!lb&&!reveal&&!(UP(E)&&canJoin(s,E,a))&&!(s->ns&&i==rs))continue; // пустой столбец надо занять, чтобы сдать
-    St ns=*s;int m=L-i;memcpy(&ns.c[b][lb],&ns.c[a][i],m);ns.len[b]+=m;ns.len[a]=i;norm(&ns);
-    if(!insert(keyof(&ns)))continue;
-    out[n].s=ns;out[n].h=heur(&ns);n++;}}}
+    if(!lb&&!reveal&&!(UP(E)&&canJoin(s,E,a))&&!(s->ns&&i==rs))continue;
+    St ns=*s;int m=L-i;memcpy(&ns.c[b][lb],&ns.c[a][i],m);ns.len[b]+=m;ns.len[a]=i;norm(&ns);add(&ns,0);if(done_)return;}}}
  if(s->ns){int ok=1;for(int a=0;a<NC;a++)if(!s->len[a])ok=0;
-  if(ok){St ns=*s;for(int c=0;c<NC;c++){uint8_t x=stock[--ns.ns]|UPF;ns.c[c][ns.len[c]++]=x;}norm(&ns);
-   if(insert(keyof(&ns))){out[n].s=ns;out[n].h=heur(&ns)+30;n++;}}}
- qsort(out,n,sizeof(Ch),cmpch);return n;}
-static int push(int sp,const St*s){stk[sp].n=gen(s,tmp);stk[sp].ch=malloc(sizeof(Ch)*(stk[sp].n+1));memcpy(stk[sp].ch,tmp,sizeof(Ch)*stk[sp].n);stk[sp].k=0;return sp+1;}
-// 1 — решено, 0 — не нашлось в пределах limit позиций
+  if(ok){St ns=*s;for(int c=0;c<NC;c++){uint8_t x=stock[--ns.ns]|UPF;ns.c[c][ns.len[c]++]=x;}norm(&ns);add(&ns,30);}}}
 static int solve(const St*st0,uint64_t limit,int*depth){
- memset(tab,0,(mask+1)*sizeof(K));cnt=0;St st=*st0;norm(&st);insert(keyof(&st));
- int sp=push(0,&st),res=0;
- while(sp){Fr*f=&stk[sp-1];
-  if(f->k>=f->n){free(f->ch);sp--;continue;}
-  Ch*c=&f->ch[f->k++];
-  if(total(&c->s)==0){res=1;*depth=sp;break;}
-  if(cnt>limit)break;
-  if(sp>=MAXD)continue;
-  sp=push(sp,&c->s);
- }
- while(sp){free(stk[sp-1].ch);sp--;}
- return res;}
+ memset(tab,0,(mask+1)*sizeof(K));cnt=0;npool=nheap=0;done_=0;cap_=(uint32_t)limit;
+ St st=*st0;norm(&st);add(&st,0);*depth=0;
+ while(nheap&&!done_){HN h=hpop();expand(&pool[h.i]);if(npool>=cap_)break;}
+ return done_;}
 int main(int argc,char**argv){
  if(argc<5){fprintf(stderr,"usage: solver <1|2|4> <from> <to> <limit>\n");return 1;}
  int n=atoi(argv[1]);uint32_t from=strtoul(argv[2],0,10),to=strtoul(argv[3],0,10);uint64_t limit=strtoull(argv[4],0,10);
- int bits=23;while((1ULL<<bits)<limit*2&&bits<28)bits++;mask=(1ULL<<bits)-1;tab=malloc((mask+1)*sizeof(K));
+ int bits=23;while((1ULL<<bits)<limit*2&&bits<28)bits++;mask=(1ULL<<bits)-1;tab=malloc((mask+1)*sizeof(K));pool=malloc(sizeof(St)*(limit+16));heap=malloc(sizeof(HN)*(limit+16));
  for(uint32_t seed=from;seed<to;seed++){St st;dealSeed(n,seed,&st);int d=0;int r=solve(&st,limit,&d);
   printf("%u %s %llu %d\n",seed,r?"ok":"fail",(unsigned long long)cnt,d);fflush(stdout);}
  return 0;}
