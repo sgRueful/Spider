@@ -84,7 +84,13 @@ tr.mine td{color:var(--acc)}
 .grp h4{margin:2px 0 8px;font-size:15px;color:var(--mute);font-weight:500}
 .lv.one{grid-template-columns:minmax(0,1fr)}
 .lv.one button{min-height:64px}
-#dOther{width:100%;margin-bottom:8px}
 #topSeg{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
 #topSeg button{padding:0 4px;font-size:14px}
 td:not(:first-child):not(.l){white-space:nowrap}
+.box{position:relative}
+.x{position:absolute;top:10px;right:10px;width:44px;min-height:44px;padding:0;border-radius:50%;font-size:26px;line-height:1;border-color:transparent;background:transparent;color:var(--mute)}
+#dlg h2{padding-right:44px}
+#dMenu{width:100%}
+.home{min-height:36px;width:40px;padding:0;display:grid;place-items:center;border-radius:10px}
+.home svg{width:18px;height:18px}
+@media(max-width:430px){#lvl{display:none}}

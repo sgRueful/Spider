@@ -4,7 +4,8 @@
 // Подключение к Supabase: адрес проекта и публичный ключ (publishable / anon).
 const SUPA={url:'https://wfqnlssvxtpenboyuiqb.supabase.co',key:'sb_publishable_RXr0_ubNcTTry2xy-PUmmQ_72w5QWUe'};
 
-const GAMES={spider:{page:'./',name:'Паук'},freecell:{page:'freecell.html',name:'FreeCell'}};
+const GAMES={spider:{page:'spider.html',name:'Паук'},freecell:{page:'freecell.html',name:'FreeCell'}};
+const HUB='./';
 const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1'};
 const PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1',LASTKEY='solitaire-last';
 const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
@@ -135,6 +136,7 @@ function mountUI(hooks){
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="dlg" class="ov" hidden>
   <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="dT">
+    <button id="dX" class="x" aria-label="Закрыть">×</button>
     <h2 id="dT">Новая партия</h2>
     <p id="dP">Выберите игру.</p>
     <div class="grp"><h4>Паук</h4><div class="lv">
@@ -145,8 +147,7 @@ function mountUI(hooks){
     <div class="grp"><h4>FreeCell</h4><div class="lv one">
       <button data-g="freecell" data-s="4"><b>${icons('0123')}</b><span>Новая раздача</span><small></small></button>
     </div></div>
-    <button id="dOther" hidden></button>
-    <button id="dClose">Продолжить текущую</button>
+    <button id="dMenu">На главный экран</button>
   </div>
 </div>
 <div id="pnl" class="ov" hidden>
@@ -201,16 +202,17 @@ function mountUI(hooks){
     HK.adopt(p.id);
     $('hello').hidden=true;updChip();
   });
-  $('dClose').onclick=closeDlg;
-  $('dlg').addEventListener('click',e=>{if(e.target.id==='dlg'&&!$('dClose').hidden)closeDlg()});
+  $('dX').onclick=closeDlg;
+  $('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
+  $('dMenu').onclick=toHub;
+  if($('bHome'))$('bHome').onclick=toHub;
   document.querySelectorAll('#dlg .lv button').forEach(b=>b.onclick=()=>{
     const g=b.dataset.g,s=+b.dataset.s;
     closeDlg();
     if(g===HK.game)HK.newGame(s);else go(g,s);
   });
-  $('dOther').onclick=()=>go(other());
 
-  lsSet(LASTKEY,HK.game);
+  if(GAMES[HK.game])lsSet(LASTKEY,HK.game);
   if(!P.list.length)$('hello').hidden=false;
   updChip();
   sync();
@@ -219,12 +221,12 @@ function mountUI(hooks){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)HK.save()});
 }
 function updChip(){const cp=curP();$('bPl').textContent=cp?cp.name:'Игрок'}
-const other=()=>HK.game==='spider'?'freecell':'spider';
 // Перейти к другой игре; с suits — сразу новая партия
 function go(game,suits){
   HK.save();lsSet(LASTKEY,game);
   location.href=GAMES[game].page+(suits?'#new-'+suits:'');
 }
+function toHub(){HK.save();location.href=HUB}
 // Если страницу открыли с #new-N — начать новую партию
 function takeNewHash(){
   const m=location.hash.match(/^#new-(\d)$/);
@@ -239,10 +241,6 @@ function openDlg(opts){
   d.hidden=false;d.classList.toggle('win',!!opts.won);
   $('dT').textContent=opts.won?'Победа!':'Новая партия';
   $('dP').textContent=opts.won?opts.text:'Выберите игру.';
-  $('dClose').hidden=!!opts.won;
-  const o=other();
-  $('dOther').hidden=!hasSaved(o);
-  $('dOther').textContent=`Вернуться к партии в ${o==='spider'?'«Пауке»':'FreeCell'}`;
   document.querySelectorAll('#dlg .lv button').forEach(b=>{
     const k=b.dataset.g+':'+b.dataset.s,r=st[k];
     b.classList.toggle('sel',k===opts.current);
@@ -257,7 +255,7 @@ function overlayKey(e){
   if(e.target.closest&&e.target.closest('input'))return true;
   if(!$('pnl').hidden){if(e.key==='Escape')closePnl();return true}
   if(!$('hello').hidden)return true;
-  if(!$('dlg').hidden){if(e.key==='Escape'&&!$('dClose').hidden)closeDlg();return true}
+  if(!$('dlg').hidden){if(e.key==='Escape')closeDlg();return true}
   return false;
 }
 

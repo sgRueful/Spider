@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Паук</title>
-<meta name="description" content="Пасьянсы «Паук» (одна, две или четыре масти) и FreeCell. Работает без интернета.">
+<title>Пасьянсы</title>
+<meta name="description" content="Пасьянсы «Паук» (одна, две или четыре масти) и FreeCell. Работают без интернета.">
 <meta name="theme-color" content="#26080f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,329 +12,117 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script>try{if(!location.hash&&localStorage.getItem('solitaire-last')==='"freecell"')location.replace('freecell.html')}catch(e){}</script>
 <link rel="stylesheet" href="common.css">
+<style>
+body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar))}
+.hub header{background:none}
+.hub h1{display:block;font-size:clamp(28px,6vw,40px);margin-right:auto}
+.wrap{width:100%;max-width:1000px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.tile{background:rgba(20,3,9,.42);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.art{position:relative;height:150px;--cw:66px;--ch:92px;margin:-4px 0 4px;border-radius:14px;background:radial-gradient(90% 120% at 50% 100%,rgba(255,255,255,.07),transparent 70%)}
+.art .cd{transition:none;cursor:default}
+.tile h2{margin:0;font-size:28px;line-height:1.05}
+.tile .desc{margin:0;color:var(--mute);font-size:15px}
+.tile .st{margin:0;font-size:15px;min-height:1.4em}
+.tile .st b{color:var(--acc);font-weight:600}
+.acts{display:grid;gap:8px;margin-top:auto}
+.go{background:var(--acc);color:#082a28;border-color:transparent;font-weight:600}
+.lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cap{font-size:13px;color:var(--mute);margin:2px 0 -2px}
+.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.more button{min-height:56px;font-size:16px}
+</style>
 </head>
-<body>
+<body class="hub">
 <header>
-  <h1>Паук</h1>
+  <h1>Пасьянсы</h1>
   <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
-  <span id="lvl">4 масти</span>
-  <div class="stats"><span>Счёт<b id="score">500</b></span><span class="mv">Ходы<b id="moves">0</b></span><span>Время<b id="time">0:00</b></span></div>
 </header>
-<main id="board" aria-label="Игровой стол"></main>
-<nav>
-  <button id="bNew">Новая</button>
-  <button id="bUndo">Отменить</button>
-  <button id="bHint">Подсказка</button>
-  <button id="bDeal">Сдать</button>
-</nav>
+<div class="wrap">
+  <section class="games">
+    <article class="tile">
+      <div class="art" id="aSp"></div>
+      <h2>Паук</h2>
+      <p class="desc">Две колоды. Собирайте масти от короля до туза.</p>
+      <p class="st" id="sSp"></p>
+      <div class="acts">
+        <button class="go" id="cSp" hidden>Продолжить</button>
+        <p class="cap">Новая партия</p>
+        <div class="lvls" id="nSp"><button data-s="1">1 масть</button><button data-s="2">2 масти</button><button data-s="4">4 масти</button></div>
+      </div>
+    </article>
+    <article class="tile">
+      <div class="art" id="aFc"></div>
+      <h2>FreeCell</h2>
+      <p class="desc">Одна колода, четыре свободные ячейки. Почти любая раздача решается.</p>
+      <p class="st" id="sFc"></p>
+      <div class="acts">
+        <button class="go" id="cFc" hidden>Продолжить</button>
+        <button id="nFc">Новая раздача</button>
+      </div>
+    </article>
+  </section>
+  <section class="more">
+    <button data-t="me">Статистика</button>
+    <button data-t="top">Рекорды</button>
+    <button data-t="pl">Игроки</button>
+  </section>
+</div>
 <script src="common.js"></script>
 <script>
 {
-const G='spider',KEY=SAVEKEYS.spider;
-const board=$('board');
-const els=new Map(),slots={cols:[],stk:null,dn:null};
-let S=null,undo=[],L={},drag=null,hl=null,hlT=0,hintList=null,hintI=0,tgEl=null;
-
-function deck(n){
-  const suits=n===1?[0]:n===2?[0,1]:[0,1,2,3],a=[];let id=0;
-  for(let k=0;k<8;k++){const s=suits[k%suits.length];for(let r=1;r<=13;r++)a.push({id:id++,s,r,up:false})}
-  return shuffle(a);
-}
-
-function record(won){
-  if(!S||S.rec||!S.moves)return;
-  S.rec=true;
-  recordGame({id:S.gid||uid(),player_id:S.pid||P.cur,game:G,suits:S.n,won,score:S.score,moves:S.moves,seconds:S.time});
-}
-
-function newGame(n){
-  if(S&&!S.won)record(false);
-  const d=deck(n),cols=[];
-  for(let c=0;c<10;c++){const col=d.splice(0,c<4?6:5);col[col.length-1].up=true;cols.push(col)}
-  S={n,cols,stock:d,done:[],moves:0,score:500,time:0,won:false,gid:uid(),pid:P.cur};
-  undo=[];
-  build(true);
-  after();
-}
-
-function build(anim){
-  for(const el of els.values())el.remove();
-  els.clear();
-  const frag=document.createDocumentFragment();
-  for(const cd of [...S.cols.flat(),...S.stock,...S.done.flat()]){const el=cardEl(cd);els.set(cd.id,el);frag.appendChild(el)}
-  board.appendChild(frag);
-  board.classList.add('nt');
-  if(anim){const sx=L.x0+9*L.step;for(const el of els.values())el.style.transform=`translate(${sx}px,${L.y0}px)`}
-  else render();
-  void board.offsetWidth;
-  board.classList.remove('nt');
-  if(anim){
-    S.cols.forEach((col,c)=>col.forEach((cd,i)=>{els.get(cd.id).style.transitionDelay=(i*10+c)*13+'ms'}));
-    setTimeout(()=>{for(const el of els.values())el.style.transitionDelay=''},1700);
+// Картинки на плитках — настоящие карты из игры
+function art(box,list){
+  box.innerHTML='';
+  for(const [s,r,x,y,rot,up] of list){
+    const el=cardEl({id:-1,s,r});if(up)el.classList.add('up');
+    el.style.transform=`translate(${x}px,${y}px) rotate(${rot}deg)`;
+    box.appendChild(el);
   }
 }
-
-function initSlots(){
-  for(let c=0;c<10;c++){const s=document.createElement('div');s.className='slot';board.appendChild(s);slots.cols.push(s)}
-  slots.stk=document.createElement('div');slots.stk.className='slot stk';board.appendChild(slots.stk);
-  slots.dn=document.createElement('div');slots.dn.className='slot';board.appendChild(slots.dn);
+function place(){
+  const w=$('aSp').clientWidth,cx=w/2-33;
+  art($('aSp'),[[0,1,cx-70,26,-8,0],[0,13,cx-38,14,-4,1],[0,12,cx-6,30,0,1],[0,11,cx+26,46,4,1],[0,10,cx+58,62,8,1]]);
+  art($('aFc'),[[0,1,cx-96,30,-9,1],[1,1,cx-34,18,-3,1],[2,1,cx+28,18,3,1],[3,1,cx+90,30,9,1]]);
 }
 
-function layout(){
-  const W=board.clientWidth,H=board.clientHeight;
-  const pad=Math.max(6,Math.min(22,W*.016)),gap=Math.max(3,Math.min(16,W*.012));
-  let cw=(W-pad*2-gap*9)/10;
-  cw=Math.max(18,Math.min(cw,(H-pad*2)/4.2,120));
-  const ch=cw*1.4,step=cw+gap,x0=(W-(cw*10+gap*9))/2;
-  L={W,H,pad,cw,ch,step,x0,y0:pad,y1:pad+ch+Math.max(10,gap*1.6)};
-  board.style.setProperty('--cw',cw+'px');board.style.setProperty('--ch',ch+'px');
-  slots.cols.forEach((s,c)=>s.style.transform=`translate(${x0+c*step}px,${L.y1}px)`);
-  slots.stk.style.transform=`translate(${x0+9*step}px,${L.y0}px)`;
-  slots.dn.style.transform=`translate(${x0}px,${L.y0}px)`;
+function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&sv.S.moves>0?sv.S:null}
+function line(k,fc){
+  const r=summary(games(P.cur))[k];
+  if(!r.games)return'Ещё не играли';
+  return`Побед <b>${r.wins}</b> из ${r.games}`+(r.best!=null?` · рекорд ${fc?r.best+' '+plural(r.best,'ход','хода','ходов'):r.best}`:'');
 }
-
-function colY(col){
-  const avail=L.H-L.y1-L.pad-L.ch;
-  const dn=L.ch*.1,up=Math.max(L.ch*.27,Math.max(12,L.cw*.25)+5);
-  let need=0;for(let i=0;i<col.length-1;i++)need+=col[i].up?up:dn;
-  const k=need>avail&&need>0?avail/need:1,ys=[];let y=L.y1;
-  for(const cd of col){ys.push(y);y+=(cd.up?up:dn)*k}
-  return ys;
-}
-
-function place(cd,x,y,z,rot){
-  const el=els.get(cd.id);el._x=x;el._y=y;
-  el.style.transform=`translate(${x}px,${y}px)`+(rot?` rotate(${rot}rad)`:'');
-  el.style.zIndex=z;el.classList.toggle('up',cd.up);
-}
-
-function render(){
-  if(!S)return;
-  if(S.won){renderWeb();return}
-  S.cols.forEach((col,c)=>{const ys=colY(col),x=L.x0+c*L.step;col.forEach((cd,i)=>place(cd,x,ys[i],10+i))});
-  const n=S.stock.length,gm=Math.ceil(n/10)-1,sx=L.x0+9*L.step,off=L.cw*.16;
-  S.stock.forEach((cd,j)=>place(cd,sx-(gm-Math.floor(j/10))*off,L.y0,1+j));
-  S.done.forEach((run,i)=>run.forEach((cd,k)=>place(cd,L.x0+i*L.cw*.42,L.y0,200+i*20+13-k)));
-  slots.stk.textContent=n?'':'пусто';
-}
-
-function renderWeb(){
-  const cx=L.W/2,cy=L.H*.42,R=Math.max(L.ch,Math.min(L.W,L.H*.84)/2-L.ch*.5);
-  S.done.forEach((run,i)=>{const a=i/8*Math.PI*2-Math.PI/2;run.forEach((cd,k)=>{cd.up=true;const r=R*(.16+.84*k/12);place(cd,cx+Math.cos(a)*r-L.cw/2,cy+Math.sin(a)*r-L.ch/2,300+k,a+Math.PI/2)})});
-}
-
-function where(id){
-  for(let c=0;c<10;c++){const i=S.cols[c].findIndex(cd=>cd.id===id);if(i>=0)return{t:'col',c,i}}
-  return S.stock.some(cd=>cd.id===id)?{t:'stock'}:{t:'done'};
-}
-function isRun(col,i){for(let k=i;k<col.length-1;k++){const a=col[k],b=col[k+1];if(!a.up||!b.up||a.s!==b.s||b.r!==a.r-1)return false}return col[i].up}
-function canDrop(t,cd){const col=S.cols[t];if(!col.length)return true;const top=col[col.length-1];return top.up&&top.r===cd.r+1}
-function flipTop(c){const col=S.cols[c];if(col.length&&!col[col.length-1].up)col[col.length-1].up=true}
-function targetCol(x){return Math.max(0,Math.min(9,Math.round((x-L.x0)/L.step)))}
-
-function pushUndo(){undo.push(JSON.parse(JSON.stringify({cols:S.cols,stock:S.stock,done:S.done,moves:S.moves,score:S.score})));if(undo.length>400)undo.shift()}
-
-function checkDone(t){
-  const col=S.cols[t];if(col.length<13)return false;
-  const run=col.slice(-13);
-  for(let k=0;k<13;k++){const cd=run[k];if(!cd.up||cd.s!==run[0].s||cd.r!==13-k)return false}
-  S.done.push(col.splice(-13));S.score+=100;flipTop(t);
-  return true;
-}
-
-function move(c,i,t){
-  pushUndo();
-  S.cols[t].push(...S.cols[c].splice(i));
-  flipTop(c);
-  S.moves++;S.score--;
-  if(checkDone(t)&&S.done.length<8)toast('Масть собрана! +100');
-  after();
-  if(S.done.length===8)win();
-}
-
-function deal(){
-  if(!S||S.won)return;
-  if(!S.stock.length){toast('В колоде больше нет карт');return}
-  if(S.cols.some(c=>!c.length)){toast('Нельзя сдавать, пока есть пустые столбцы');flashEmpty();return}
-  pushUndo();
-  const dealt=[];
-  for(let c=0;c<10;c++){const cd=S.stock.pop();cd.up=true;S.cols[c].push(cd);dealt.push(cd)}
-  dealt.forEach((cd,c)=>els.get(cd.id).style.transitionDelay=c*48+'ms');
-  setTimeout(()=>dealt.forEach(cd=>els.get(cd.id).style.transitionDelay=''),1100);
-  S.moves++;S.score--;
-  let got=0;for(let c=0;c<10;c++)if(checkDone(c))got++;
-  if(got&&S.done.length<8)toast('Масть собрана! +100');
-  after();
-  if(S.done.length===8)win();
-}
-
-function doUndo(){
-  if(!S||S.won||!undo.length)return;
-  const o=undo.pop(),m=S.moves;
-  S.cols=o.cols;S.stock=o.stock;S.done=o.done;S.score=o.score-1;S.moves=m+1;
-  after();
-}
-
-function autoMove(c,i){
-  const cd=S.cols[c][i];let best=-1,bv=0;
-  for(let k=1;k<10;k++){
-    const t=(c+k)%10;if(!canDrop(t,cd))continue;
-    const tc=S.cols[t],v=tc.length?(tc[tc.length-1].s===cd.s?3:2):(i>0?1:0);
-    if(v>bv){bv=v;best=t}
-  }
-  if(best<0){flash([els.get(cd.id)]);return}
-  move(c,i,best);
-}
-
-function runStart(col){let i=col.length-1;while(i>0&&col[i-1].up&&col[i-1].s===col[i].s&&col[i-1].r===col[i].r+1)i--;return i}
-
-function findHints(){
-  const out=[];
-  S.cols.forEach((col,c)=>{
-    if(!col.length)return;
-    for(let k=runStart(col);k<col.length;k++){
-      const cd=col[k],below=col[k-1];
-      for(let t=0;t<10;t++){
-        const tc=S.cols[t];if(t===c||!tc.length)continue;
-        const top=tc[tc.length-1];if(top.r!==cd.r+1)continue;
-        const same=top.s===cd.s;
-        if(below&&below.up&&below.r===cd.r+1&&(below.s===cd.s||!same))continue;
-        let v=same?5:1;
-        if(!below)v+=3;else if(!below.up)v+=4;
-        out.push({c,k,t,v});
-      }
-    }
-  });
-  if(!out.length){
-    const t=S.cols.findIndex(col=>!col.length);
-    if(t>=0)S.cols.forEach((col,c)=>{const k=runStart(col);if(col.length>1&&k>0)out.push({c,k,t,v:0})});
-  }
-  return out.sort((a,b)=>b.v-a.v);
-}
-
-function hint(){
-  if(!S||S.won)return;
-  if(!hintList){hintList=findHints();hintI=0}
-  clearHl();
-  if(!hintList.length){
-    if(S.stock.length){toast('Ходов нет — сдайте карты из колоды');hlEls(S.stock.slice(-10).map(cd=>els.get(cd.id)))}
-    else toast('Ходов не осталось. Попробуйте отменить несколько ходов');
-    return;
-  }
-  const h=hintList[hintI++%hintList.length],tc=S.cols[h.t];
-  hlEls([...S.cols[h.c].slice(h.k).map(cd=>els.get(cd.id)),tc.length?els.get(tc[tc.length-1].id):slots.cols[h.t]]);
-}
-function hlEls(a){hl=a;a.forEach(e=>e.classList.add('hl'));clearTimeout(hlT);hlT=setTimeout(clearHl,1700)}
-function clearHl(){if(hl)hl.forEach(e=>e.classList.remove('hl'));hl=null}
-function flash(a){a.forEach(e=>e.classList.add('bad'));setTimeout(()=>a.forEach(e=>e.classList.remove('bad')),380)}
-function flashEmpty(){hlEls(S.cols.map((c,i)=>c.length?null:slots.cols[i]).filter(Boolean))}
-
-function setTarget(t){
-  const el=t<0?null:(S.cols[t].length?els.get(S.cols[t][S.cols[t].length-1].id):slots.cols[t]);
-  if(el===tgEl)return;
-  if(tgEl)tgEl.classList.remove('tg');
-  tgEl=el;if(el)el.classList.add('tg');
-}
-
-function stats(){
-  $('score').textContent=S.score;$('moves').textContent=S.moves;$('time').textContent=fmt(S.time);
-  $('lvl').textContent=LV[S.n];
-  const d=Math.ceil(S.stock.length/10);
-  $('bDeal').textContent=d?`Сдать · ${d}`:'Сдать';
-  $('bDeal').disabled=!d||S.won;
-  $('bUndo').disabled=!undo.length||S.won;
+function draw(){
   updChip();
-}
-function after(){hintList=null;clearHl();render();stats();save()}
-
-function save(){if(S)lsSet(saveKey(G),{S,undo:undo.slice(-80)})}
-function load(){return lsGet(saveKey(G),null)}
-function valid(s){try{return s&&s.cols.length===10&&[...s.cols.flat(),...s.stock,...s.done.flat()].length===104}catch(_){return false}}
-function restore(sv){
-  if(sv&&valid(sv.S)&&!sv.S.won){S=sv.S;if(!S.gid)S.gid=uid();if(!S.pid)S.pid=P.cur;undo=Array.isArray(sv.undo)?sv.undo:[];build(false);after();return true}
-  return false;
+  const sp=saved('spider'),fc=saved('freecell');
+  $('cSp').hidden=!sp;$('cFc').hidden=!fc;
+  if(sp)$('cSp').textContent=`Продолжить · ${LV[sp.n]}, ${sp.moves} ${plural(sp.moves,'ход','хода','ходов')}`;
+  if(fc)$('cFc').textContent=`Продолжить · ${fc.moves} ${plural(fc.moves,'ход','хода','ходов')}, ${fmt(fc.time)}`;
+  const sn=sp?sp.n:4;
+  $('sSp').innerHTML=line('spider:'+sn,false)+` <small>(${LV[sn]})</small>`;
+  $('sFc').innerHTML=line('freecell:4',true);
 }
 
-function win(){
-  S.won=true;
-  record(true);
-  save();stats();
-  setTimeout(render,450);
-  setTimeout(()=>openDlg({won:true,text:`Счёт ${S.score}, ходов ${S.moves}, время ${fmt(S.time)}. Ещё партию?`,current:G+':'+S.n}),1500);
-}
+$('cSp').onclick=()=>go('spider');
+$('cFc').onclick=()=>go('freecell');
+document.querySelectorAll('#nSp button').forEach(b=>b.onclick=()=>go('spider',+b.dataset.s));
+$('nFc').onclick=()=>go('freecell',4);
+document.querySelectorAll('.more button').forEach(b=>b.onclick=()=>openPnl(b.dataset.t));
+addEventListener('keydown',e=>{overlayKey(e)});
 
-board.addEventListener('pointerdown',e=>{
-  if(!S||S.won||drag||e.button>0)return;
-  const el=e.target.closest('.cd');
-  if(!el){if(e.target.closest('.stk'))deal();return}
-  const w=where(+el.dataset.id);
-  if(w.t==='stock'){deal();return}
-  if(w.t!=='col')return;
-  const col=S.cols[w.c];
-  if(!col[w.i].up)return;
-  if(!isRun(col,w.i)){flash([el]);return}
-  e.preventDefault();
-  drag={c:w.c,i:w.i,list:col.slice(w.i).map(cd=>els.get(cd.id)),sx:e.clientX,sy:e.clientY,moved:false,pid:e.pointerId};
-  try{board.setPointerCapture(e.pointerId)}catch(_){}
-});
-board.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.pid)return;
-  const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
-  if(!drag.moved){if(Math.hypot(dx,dy)<7)return;drag.moved=true;clearHl();drag.list.forEach((el,k)=>{el.classList.add('drag');el.style.zIndex=1000+k})}
-  drag.list.forEach(el=>el.style.transform=`translate(${el._x+dx}px,${el._y+dy}px)`);
-  const t=targetCol(drag.list[0]._x+dx);
-  setTarget(t!==drag.c&&canDrop(t,S.cols[drag.c][drag.i])?t:-1);
-});
-function endDrag(e,cancel){
-  if(!drag||e.pointerId!==drag.pid)return;
-  const d=drag;drag=null;setTarget(-1);
-  d.list.forEach(el=>el.classList.remove('drag'));
-  if(!d.moved){if(!cancel)autoMove(d.c,d.i);return}
-  const t=targetCol(d.list[0]._x+e.clientX-d.sx);
-  if(!cancel&&t!==d.c&&canDrop(t,S.cols[d.c][d.i]))move(d.c,d.i,t);
-  else render();
-}
-board.addEventListener('pointerup',e=>endDrag(e,false));
-board.addEventListener('pointercancel',e=>endDrag(e,true));
-board.addEventListener('contextmenu',e=>e.preventDefault());
-
-$('bNew').onclick=()=>openDlg({current:G+':'+S.n});
-$('bUndo').onclick=doUndo;
-$('bHint').onclick=hint;
-$('bDeal').onclick=deal;
-
-addEventListener('keydown',e=>{
-  if(overlayKey(e))return;
-  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();doUndo();return}
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.code==='KeyD')deal();
-  else if(e.code==='KeyH')hint();
-  else if(e.code==='KeyU'||e.code==='Backspace')doUndo();
-  else if(e.code==='KeyN')$('bNew').click();
-});
-
-setInterval(()=>{
-  if(S&&!S.won&&S.moves>0&&!document.hidden){S.time++;$('time').textContent=fmt(S.time);if(S.time%15===0)save()}
-},1000);
-
-const ro=new ResizeObserver(()=>{if(drag)return;layout();board.classList.add('nt');render();void board.offsetWidth;board.classList.remove('nt')});
-
-webPattern();initSlots();layout();
+webPattern();
 mountUI({
-  game:G,
-  variant:()=>G+':'+(S?S.n:4),
-  save,
-  reload(){S=null;undo=[];if(!restore(load()))newGame(4)},
-  newGame,
-  // Первый игрок: партия, начатая до ввода имени, переходит к нему
-  adopt(pid){if(S){S.pid=pid;save();try{localStorage.removeItem(KEY)}catch(_){}}stats()}
+  game:'hub',
+  variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider');return l==='freecell'?'freecell:4':'spider:'+(sp?sp.n:4)},
+  save(){},
+  reload:draw,
+  newGame(){},
+  adopt:draw
 });
-const sv=load(),fresh=takeNewHash();
-if(!restore(sv))newGame(fresh||(sv&&sv.S&&LV[sv.S.n]?sv.S.n:4));
-else if(fresh)newGame(fresh);
-ro.observe(board);
+draw();place();
+const ro=new ResizeObserver(place);ro.observe($('aSp'));
+addEventListener('pageshow',draw);
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
