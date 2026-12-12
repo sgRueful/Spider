@@ -71,8 +71,8 @@ function build(anim){
   void board.offsetWidth;
   board.classList.remove('nt');
   if(anim){
-    S.cols.forEach((col,c)=>col.forEach((cd,i)=>{els.get(cd.id).style.transitionDelay=(i*10+c)*11+'ms'}));
-    setTimeout(()=>{for(const el of els.values())el.style.transitionDelay=''},1400);
+    S.cols.forEach((col,c)=>col.forEach((cd,i)=>{els.get(cd.id).style.transitionDelay=(i*10+c)*13+'ms'}));
+    setTimeout(()=>{for(const el of els.values())el.style.transitionDelay=''},1700);
   }
 }
 
@@ -161,8 +161,8 @@ function deal(){
   pushUndo();
   const dealt=[];
   for(let c=0;c<10;c++){const cd=S.stock.pop();cd.up=true;S.cols[c].push(cd);dealt.push(cd)}
-  dealt.forEach((cd,c)=>els.get(cd.id).style.transitionDelay=c*40+'ms');
-  setTimeout(()=>dealt.forEach(cd=>els.get(cd.id).style.transitionDelay=''),900);
+  dealt.forEach((cd,c)=>els.get(cd.id).style.transitionDelay=c*48+'ms');
+  setTimeout(()=>dealt.forEach(cd=>els.get(cd.id).style.transitionDelay=''),1100);
   S.moves++;S.score--;
   let got=0;for(let c=0;c<10;c++)if(checkDone(c))got++;
   if(got&&S.done.length<8)toast('Масть собрана! +100');

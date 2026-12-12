@@ -81,8 +81,8 @@ function build(anim){
   void board.offsetWidth;
   board.classList.remove('nt');
   if(anim){
-    S.cols.forEach((col,c)=>col.forEach((cd,i)=>{els.get(cd.id).style.transitionDelay=(i*8+c)*12+'ms'}));
-    setTimeout(()=>{for(const el of els.values())el.style.transitionDelay=''},1500);
+    S.cols.forEach((col,c)=>col.forEach((cd,i)=>{els.get(cd.id).style.transitionDelay=(i*8+c)*14+'ms'}));
+    setTimeout(()=>{for(const el of els.values())el.style.transitionDelay=''},1800);
   }
 }
 
@@ -187,7 +187,7 @@ function autoPlay(){
     const tops=[...S.cells.map((cd,i)=>cd&&{cd,src:{t:'cell',i}}),...S.cols.map((col,c)=>col.length&&{cd:col[col.length-1],src:{t:'col',c,i:col.length-1}})].filter(Boolean);
     for(const {cd,src} of tops){if(fits(cd)&&(all||safe(cd))){put(take(src),{t:'found'});flown.push(cd);go=true;break}}
   }
-  flown.forEach((cd,k)=>{const el=els.get(cd.id);el.style.transitionDelay=k*70+'ms';setTimeout(()=>{el.style.transitionDelay=''},k*70+400)});
+  flown.forEach((cd,k)=>{const el=els.get(cd.id);el.style.transitionDelay=k*84+'ms';setTimeout(()=>{el.style.transitionDelay=''},k*84+480)});
 }
 
 function doUndo(){
