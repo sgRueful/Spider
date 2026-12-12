@@ -52,6 +52,6 @@ if (process.argv.includes('--write')) {
   const txt = 'const LEVELS={\n' + Object.entries(data).map(([k, v]) => `  ${k}:[ // ${names[k]}\n` + v.map(l => `    {pushes:${l.pushes},rows:${JSON.stringify(l.rows)}}`).join(',\n') + '\n  ]').join(',\n') + '\n};';
   const page = fs.readFileSync(PAGE, 'utf8'), re = /const LEVELS=\{[\s\S]*?\n\};/;
   if (!re.test(page)) { console.error('Не нашёл блок const LEVELS в sokoban.html'); process.exit(1); }
-  fs.writeFileSync(PAGE, page.replace(re, txt));
+  fs.writeFileSync(PAGE, page.replace(re, () => txt));
   console.log('Записано в sokoban.html');
 }

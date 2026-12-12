@@ -130,9 +130,9 @@ applyLook();
 function openSet(){
   if(!$('set')){
     document.body.insertAdjacentHTML('beforeend',`<div id="set" class="ov" hidden>
-  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="setT">
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="setH">
     <button id="setX" class="x" aria-label="Закрыть">×</button>
-    <h2 id="setT">Настройки</h2>
+    <h2 id="setH">Настройки</h2>
     <div id="setCards">
     <h4>Колода</h4>
     <div class="decks" id="setD">${DECKS.map(d=>`<button data-id="${d.id}"><span class="dk" data-deck="${d.id}"></span><span>${d.name}</span></button>`).join('')}</div>
