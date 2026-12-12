@@ -79,7 +79,7 @@ const BACKS=[
 ];
 // felt — середина стола, felt2 — подсветка сверху, bar — шапка и низ (и надписи на кнопках цвета акцента), box — окна, mute — второстепенный текст, acc — акцент в тон столу
 const FELTS=[
-  {id:'wine',acc:'#ff8fa6',name:'Вишнёвый',felt:'#4a1322',felt2:'#6e2236',bar:'#26080f',box:'#2a0a14',mute:'#dcbcc4'},
+  {id:'wine',acc:'#f29c86',name:'Вишнёвый',felt:'#4a1322',felt2:'#6e2236',bar:'#26080f',box:'#2a0a14',mute:'#dcbcc4'},
   {id:'green',acc:'#7fe3a4',name:'Зелёное сукно',felt:'#0f4a2c',felt2:'#1c6c41',bar:'#062014',box:'#0b2a1b',mute:'#bfd8c8'},
   {id:'blue',acc:'#7cc6ff',name:'Синий',felt:'#14315b',felt2:'#234b80',bar:'#081629',box:'#0d1d36',mute:'#c2cee0'},
   {id:'graphite',acc:'#c7d0dc',name:'Графит',felt:'#2b2e34',felt2:'#42464e',bar:'#141518',box:'#1d1f23',mute:'#c9ccd2'},
