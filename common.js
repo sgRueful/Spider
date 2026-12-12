@@ -1,5 +1,5 @@
 // Общая часть пасьянсов: игроки, статистика, отправка в Supabase, окна и вид карт.
-// Подключается до скрипта конкретной игры (index.html — «Паук», freecell.html — FreeCell).
+// Подключается до скрипта страницы: index.html — главный экран, spider.html — «Паук», freecell.html — FreeCell.
 
 // Подключение к Supabase: адрес проекта и публичный ключ (publishable / anon).
 const SUPA={url:'https://wfqnlssvxtpenboyuiqb.supabase.co',key:'sb_publishable_RXr0_ubNcTTry2xy-PUmmQ_72w5QWUe'};
@@ -40,14 +40,78 @@ function cardEl(cd){
   el.innerHTML=`<div class="f${court?' c':''}"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><em>${court?RK[cd.r]:SU[cd.s]}</em></div>`;
   return el;
 }
-function webPattern(){
+// ---------- внешний вид: рубашки и цвет стола ----------
+const SETKEY='solitaire-look';
+const svgUrl=body=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140' preserveAspectRatio='xMidYMid slice'>${body}</svg>`)}")`;
+const C='#f3e9dc';
+function webSvg(){
   const cx=50,cy=70,N=12;let p='';
   for(let i=0;i<N;i++){const a=i/N*Math.PI*2;p+=`M${cx} ${cy}L${(cx+Math.cos(a)*95).toFixed(1)} ${(cy+Math.sin(a)*95).toFixed(1)}`}
   for(let r=7;r<95;r+=8){for(let i=0;i<N;i++){
     const a1=i/N*Math.PI*2,a2=(i+1)/N*Math.PI*2,am=(a1+a2)/2,rm=r*.86;
     p+=`M${(cx+Math.cos(a1)*r).toFixed(1)} ${(cy+Math.sin(a1)*r).toFixed(1)}Q${(cx+Math.cos(am)*rm).toFixed(1)} ${(cy+Math.sin(am)*rm).toFixed(1)} ${(cx+Math.cos(a2)*r).toFixed(1)} ${(cy+Math.sin(a2)*r).toFixed(1)}`}}
-  const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140' preserveAspectRatio='xMidYMid slice'><path d='${p}' fill='none' stroke='#f3e9dc' stroke-opacity='.4' stroke-width='.8'/><ellipse cx='50' cy='73' rx='3.6' ry='4.6' fill='#f3e9dc' fill-opacity='.75'/><circle cx='50' cy='66.5' r='2.4' fill='#f3e9dc' fill-opacity='.75'/></svg>`;
-  document.documentElement.style.setProperty('--web',`url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  return`<path d='${p}' fill='none' stroke='${C}' stroke-opacity='.4' stroke-width='.8'/><ellipse cx='50' cy='73' rx='3.6' ry='4.6' fill='${C}' fill-opacity='.75'/><circle cx='50' cy='66.5' r='2.4' fill='${C}' fill-opacity='.75'/>`;
+}
+function sunSvg(){
+  let p='';
+  for(let i=0;i<32;i+=2){const a1=i/32*Math.PI*2,a2=(i+1)/32*Math.PI*2;
+    p+=`M50 70L${(50+Math.cos(a1)*120).toFixed(1)} ${(70+Math.sin(a1)*120).toFixed(1)}L${(50+Math.cos(a2)*120).toFixed(1)} ${(70+Math.sin(a2)*120).toFixed(1)}Z`}
+  return`<path d='${p}' fill='${C}' fill-opacity='.13'/><circle cx='50' cy='70' r='17' fill='none' stroke='${C}' stroke-opacity='.55' stroke-width='1.2'/><circle cx='50' cy='70' r='11' fill='${C}' fill-opacity='.3'/><circle cx='50' cy='70' r='24' fill='none' stroke='${C}' stroke-opacity='.3' stroke-width='.8'/>`;
+}
+const BACKS=[
+  {id:'web',name:'Паутина',bg:'linear-gradient(155deg,#16707a,#0a3940)',svg:webSvg},
+  {id:'rhomb',name:'Ромбы',bg:'linear-gradient(155deg,#b3243d,#650d20)',svg:()=>`<defs><pattern id='p' width='14' height='20' x='1' patternUnits='userSpaceOnUse'><path d='M7 0L14 10L7 20L0 10Z' fill='none' stroke='${C}' stroke-opacity='.3' stroke-width='.8'/><circle cx='7' cy='10' r='1.1' fill='${C}' fill-opacity='.35'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><path d='M50 42L76 70L50 98L24 70Z' fill='#7a1026' stroke='${C}' stroke-opacity='.75' stroke-width='1.4'/><path d='M50 53L66 70L50 87L34 70Z' fill='none' stroke='${C}' stroke-opacity='.5' stroke-width='.8'/>`},
+  {id:'scale',name:'Чешуя',bg:'linear-gradient(155deg,#2c55a0,#13254f)',svg:()=>`<defs><pattern id='p' width='12' height='12' x='2' patternUnits='userSpaceOnUse'><path d='M0 12A6 6 0 0 1 12 12M-6 6A6 6 0 0 1 6 6M6 6A6 6 0 0 1 18 6' fill='none' stroke='${C}' stroke-opacity='.33' stroke-width='.8'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><circle cx='50' cy='70' r='17' fill='#183066' stroke='${C}' stroke-opacity='.7' stroke-width='1.3'/><circle cx='50' cy='70' r='10' fill='none' stroke='${C}' stroke-opacity='.5' stroke-width='.8'/>`},
+  {id:'tartan',name:'Клетка',bg:'linear-gradient(155deg,#2f7040,#143a20)',svg:()=>`<defs><pattern id='p' width='20' height='20' patternUnits='userSpaceOnUse'><rect y='7' width='20' height='6' fill='#000' fill-opacity='.22'/><rect x='7' width='6' height='20' fill='#000' fill-opacity='.22'/><rect x='9.4' width='1.2' height='20' fill='${C}' fill-opacity='.35'/><rect y='9.4' width='20' height='1.2' fill='#e8c24a' fill-opacity='.45'/><rect x='2' width='.6' height='20' fill='${C}' fill-opacity='.18'/><rect y='2' width='20' height='.6' fill='${C}' fill-opacity='.18'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/>`},
+  {id:'sun',name:'Солнце',bg:'linear-gradient(155deg,#d18a2c,#7a3a0e)',svg:sunSvg},
+  {id:'dots',name:'Горошек',bg:'linear-gradient(155deg,#474a54,#1c1e24)',svg:()=>`<defs><pattern id='p' width='10' height='10' patternUnits='userSpaceOnUse'><circle cx='5' cy='5' r='1.6' fill='${C}' fill-opacity='.32'/><circle cx='0' cy='0' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='10' cy='0' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='0' cy='10' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='10' cy='10' r='.8' fill='${C}' fill-opacity='.2'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><rect x='30' y='46' width='40' height='48' rx='6' fill='none' stroke='#43d9c6' stroke-opacity='.75' stroke-width='1.4'/><rect x='36' y='52' width='28' height='36' rx='3' fill='none' stroke='${C}' stroke-opacity='.45' stroke-width='.8'/>`}
+];
+// felt — середина стола, felt2 — подсветка сверху, bar — шапка и низ, box — окна, mute — второстепенный текст
+const FELTS=[
+  {id:'wine',name:'Вишнёвый',felt:'#4a1322',felt2:'#6e2236',bar:'#26080f',box:'#2a0a14',mute:'#dcbcc4'},
+  {id:'green',name:'Зелёное сукно',felt:'#0f4a2c',felt2:'#1c6c41',bar:'#062014',box:'#0b2a1b',mute:'#bfd8c8'},
+  {id:'blue',name:'Синий',felt:'#14315b',felt2:'#234b80',bar:'#081629',box:'#0d1d36',mute:'#c2cee0'},
+  {id:'graphite',name:'Графит',felt:'#2b2e34',felt2:'#42464e',bar:'#141518',box:'#1d1f23',mute:'#c9ccd2'},
+  {id:'walnut',name:'Орех',felt:'#4a2f1c',felt2:'#6c462a',bar:'#22150c',box:'#2b1b10',mute:'#ddc9b7'},
+  {id:'plum',name:'Слива',felt:'#3a1846',felt2:'#58296b',bar:'#1b0a21',box:'#25102d',mute:'#d6c2de'}
+];
+let LOOK=Object.assign({back:'web',felt:'wine'},lsGet(SETKEY,{}));
+const backOf=id=>BACKS.find(b=>b.id===id)||BACKS[0];
+const feltOf=id=>FELTS.find(f=>f.id===id)||FELTS[0];
+const backCss=b=>`${svgUrl(b.svg())} center/cover no-repeat,${b.bg}`;
+function applyLook(){
+  const r=document.documentElement.style,b=backOf(LOOK.back),f=feltOf(LOOK.felt);
+  r.setProperty('--back',backCss(b));
+  for(const k of ['felt','felt2','bar','box','mute'])r.setProperty('--'+k,f[k]);
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=f.bar;
+}
+const webPattern=applyLook; // старое имя: страницы вызывают его при загрузке
+applyLook();
+
+function openSet(){
+  if(!$('set')){
+    document.body.insertAdjacentHTML('beforeend',`<div id="set" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="setT">
+    <button id="setX" class="x" aria-label="Закрыть">×</button>
+    <h2 id="setT">Настройки</h2>
+    <h4>Рубашка карт</h4>
+    <div class="backs" id="setB">${BACKS.map(b=>`<button data-id="${b.id}"><i style="background:${esc(backCss(b))}"></i><span>${b.name}</span></button>`).join('')}</div>
+    <h4>Цвет стола</h4>
+    <div class="felts" id="setF">${FELTS.map(f=>`<button data-id="${f.id}"><i style="background:radial-gradient(120% 90% at 50% 0%,${f.felt2},${f.felt} 70%)"></i><span>${f.name}</span></button>`).join('')}</div>
+    <button id="setOk" class="go">Готово</button>
+  </div>
+</div>`);
+    const close=()=>{$('set').hidden=true};
+    $('setX').onclick=close;$('setOk').onclick=close;
+    $('set').addEventListener('click',e=>{if(e.target.id==='set')close()});
+    const pick=(box,key)=>$(box).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;LOOK[key]=b.dataset.id;lsSet(SETKEY,LOOK);applyLook();markSet()});
+    pick('setB','back');pick('setF','felt');
+  }
+  markSet();$('set').hidden=false;
+}
+function markSet(){
+  document.querySelectorAll('#setB button').forEach(b=>b.classList.toggle('on',b.dataset.id===backOf(LOOK.back).id));
+  document.querySelectorAll('#setF button').forEach(b=>b.classList.toggle('on',b.dataset.id===feltOf(LOOK.felt).id));
 }
 
 // ---------- игроки ----------
@@ -253,6 +317,7 @@ function closeDlg(){$('dlg').hidden=true}
 // Клавиши: true — если открыто окно и игре их обрабатывать не надо
 function overlayKey(e){
   if(e.target.closest&&e.target.closest('input'))return true;
+  if($('set')&&!$('set').hidden){if(e.key==='Escape')$('set').hidden=true;return true}
   if(!$('pnl').hidden){if(e.key==='Escape')closePnl();return true}
   if(!$('hello').hidden)return true;
   if(!$('dlg').hidden){if(e.key==='Escape')closeDlg();return true}

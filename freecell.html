@@ -92,19 +92,24 @@ function initSlots(){
   for(let c=0;c<8;c++)slots.cols.push(mk());
   for(let i=0;i<4;i++)slots.cells.push(mk('cell'));
   for(let s=0;s<4;s++)slots.found.push(mk('fd',`<span class="fs">${SU[s]}</span>`));
+  slots.sep=document.createElement('div');slots.sep.className='sep';board.appendChild(slots.sep);
 }
 
+// Левый край столбца (или ячейки верхнего ряда) с номером i
+function X(i){return L.x0+i*L.step+(i>=4?L.mid-L.gap:0)}
 function layout(){
   const W=board.clientWidth,H=board.clientHeight;
   const pad=Math.max(6,Math.min(22,W*.016)),gap=Math.max(4,Math.min(18,W*.014));
-  let cw=(W-pad*2-gap*7)/8;
-  cw=Math.max(20,Math.min(cw,(H-pad*2)/4.2,130));
-  const ch=cw*1.4,step=cw+gap,x0=(W-(cw*8+gap*7))/2;
-  L={W,H,pad,cw,ch,step,x0,y0:pad,y1:pad+ch+Math.max(12,gap*1.8)};
+  // Посередине — более широкий проход: слева свободные ячейки, справа «дом»
+  const mid=Math.max(10,gap*1.6);
+  const cw=Math.max(20,Math.min((W-pad*2-gap*6-mid)/8,(H-pad*2)/4.2,130));
+  const ch=cw*1.4,step=cw+gap,x0=(W-(cw*8+gap*6+mid))/2;
+  L={W,H,pad,cw,ch,step,x0,mid,gap,y0:pad,y1:pad+ch+Math.max(12,gap*1.8)};
+  slots.sep.style.transform=`translate(${X(4)-mid/2-1}px,${L.y0+ch*.1}px)`;slots.sep.style.height=ch*.8+'px';
   board.style.setProperty('--cw',cw+'px');board.style.setProperty('--ch',ch+'px');
-  slots.cols.forEach((s,c)=>s.style.transform=`translate(${x0+c*step}px,${L.y1}px)`);
-  slots.cells.forEach((s,i)=>s.style.transform=`translate(${x0+i*step}px,${L.y0}px)`);
-  slots.found.forEach((s,i)=>s.style.transform=`translate(${x0+(4+i)*step}px,${L.y0}px)`);
+  slots.cols.forEach((s,c)=>s.style.transform=`translate(${X(c)}px,${L.y1}px)`);
+  slots.cells.forEach((s,i)=>s.style.transform=`translate(${X(i)}px,${L.y0}px)`);
+  slots.found.forEach((s,i)=>s.style.transform=`translate(${X(4+i)}px,${L.y0}px)`);
 }
 
 function colY(col){
@@ -123,9 +128,9 @@ function place(cd,x,y,z,rot){
 function render(){
   if(!S)return;
   if(S.won){renderWin();return}
-  S.cols.forEach((col,c)=>{const ys=colY(col),x=L.x0+c*L.step;col.forEach((cd,i)=>place(cd,x,ys[i],10+i))});
-  S.cells.forEach((cd,i)=>cd&&place(cd,L.x0+i*L.step,L.y0,10));
-  S.found.forEach((f,s)=>f.forEach((cd,k)=>place(cd,L.x0+(4+s)*L.step,L.y0,10+k)));
+  S.cols.forEach((col,c)=>{const ys=colY(col),x=X(c);col.forEach((cd,i)=>place(cd,x,ys[i],10+i))});
+  S.cells.forEach((cd,i)=>cd&&place(cd,X(i),L.y0,10));
+  S.found.forEach((f,s)=>f.forEach((cd,k)=>place(cd,X(4+s),L.y0,10+k)));
 }
 function renderWin(){
   const cx=L.W/2,cy=L.H*.42,R=Math.max(L.ch,Math.min(L.W,L.H*.84)/2-L.ch*.5);
@@ -255,7 +260,7 @@ function setTarget(el){if(el===tgEl)return;if(tgEl)tgEl.classList.remove('tg');t
 
 // Куда бросили: верхний ряд — ячейки (слева) и «дом» (справа), ниже — столбцы
 function dropTarget(x,y){
-  const i=Math.max(0,Math.min(7,Math.round((x-L.x0)/L.step)));
+  let i=0,bd=1e9;for(let k=0;k<8;k++){const d=Math.abs(x-X(k));if(d<bd){bd=d;i=k}}
   if(y+L.ch/2<L.y1)return i<4?{t:'cell',i}:{t:'found'};
   return{t:'col',c:i};
 }

@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--felt:#4a1322;--felt2:#6e2236;--bar:#26080f;--ink:#f8eee8;--mute:#dcbcc4;--card:#fdf8f0;--red:#c4223b;--blk:#1c1418;--acc:#43d9c6;--cw:60px;--ch:84px}
+:root{color-scheme:dark;--box:#2a0a14;--felt:#4a1322;--felt2:#6e2236;--bar:#26080f;--ink:#f8eee8;--mute:#dcbcc4;--card:#fdf8f0;--red:#c4223b;--blk:#1c1418;--acc:#43d9c6;--cw:60px;--ch:84px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bar);color:var(--ink);font:16px/1.4 Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -15,7 +15,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button:disabled{opacity:.38}
 #bDeal{background:var(--acc);color:#082a28;border-color:transparent;font-weight:600}
 @media(min-width:900px){body{flex-direction:column}nav{position:absolute;top:max(6px,env(safe-area-inset-top));right:16px;display:flex;padding:0}header{padding-right:520px}.stats{margin-left:24px}}
-.cd{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.09);transition:transform .29s cubic-bezier(.2,.7,.3,1);will-change:transform;background:var(--web) center/cover no-repeat,linear-gradient(155deg,#16707a,#0a3940);box-shadow:inset 0 0 0 max(2px,calc(var(--cw)*.05)) #f3e9dc,0 1px 3px rgba(0,0,0,.45)}
+.cd{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.09);transition:transform .29s cubic-bezier(.2,.7,.3,1);will-change:transform;background:var(--back);box-shadow:inset 0 0 0 max(2px,calc(var(--cw)*.05)) #f3e9dc,0 1px 3px rgba(0,0,0,.45)}
 .cd.up{background:var(--card);color:var(--blk);box-shadow:0 0 0 1px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.4)}
 .cd.r{color:var(--red)}
 .f{display:none;position:absolute;inset:0;pointer-events:none}
@@ -38,7 +38,7 @@ main.nt .cd{transition:none!important}
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(20,4,10,.6);z-index:5000;padding:16px}
 .ov[hidden]{display:none}
 .ov.win{place-items:end center;background:linear-gradient(transparent 55%,rgba(20,4,10,.7));padding-bottom:max(16px,env(safe-area-inset-bottom))}
-.box{background:#2a0a14;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:22px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.box{background:var(--box);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:22px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .box h2{margin:0 0 6px;font-size:28px;line-height:1.05}
 .box p{margin:0 0 16px;color:var(--mute)}
 .lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -94,3 +94,16 @@ td:not(:first-child):not(.l){white-space:nowrap}
 .home{min-height:36px;width:40px;padding:0;display:grid;place-items:center;border-radius:10px}
 .home svg{width:18px;height:18px}
 @media(max-width:430px){#lvl{display:none}}
+.backs,.felts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.backs button,.felts button{min-height:0;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px}
+.backs i{display:block;width:56px;height:78px;border-radius:6px;box-shadow:inset 0 0 0 3px #f3e9dc,0 1px 3px rgba(0,0,0,.45)}
+.felts i{display:block;width:100%;height:44px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.backs .on,.felts .on{border-color:var(--acc);background:rgba(67,217,198,.14);box-shadow:0 0 0 1px var(--acc)}
+#set h4{margin:14px 0 8px}
+#set h2{padding-right:44px}
+#setOk{width:100%;margin-top:16px}
+.go{background:var(--acc);color:#082a28;border-color:transparent;font-weight:600}
+/* FreeCell: свободные ячейки — «кармашки», дом — пунктир с мастью, между ними черта */
+.slot.cell{border-style:solid;border-color:rgba(255,255,255,.12);background:rgba(0,0,0,.2);box-shadow:inset 0 2px 6px rgba(0,0,0,.25)}
+.slot.fd .fs{color:rgba(255,255,255,.3)}
+.sep{position:absolute;left:0;top:0;width:2px;border-radius:2px;background:rgba(255,255,255,.3);pointer-events:none}

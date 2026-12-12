@@ -27,10 +27,10 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 .tile .st{margin:0;font-size:15px;min-height:1.4em}
 .tile .st b{color:var(--acc);font-weight:600}
 .acts{display:grid;gap:8px;margin-top:auto}
-.go{background:var(--acc);color:#082a28;border-color:transparent;font-weight:600}
 .lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .cap{font-size:13px;color:var(--mute);margin:2px 0 -2px}
-.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+@media(max-width:560px){.more{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .more button{min-height:56px;font-size:16px}
 </style>
 </head>
@@ -67,6 +67,7 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button data-t="me">Статистика</button>
     <button data-t="top">Рекорды</button>
     <button data-t="pl">Игроки</button>
+    <button id="bSet">Настройки</button>
   </section>
 </div>
 <script src="common.js"></script>
@@ -108,7 +109,8 @@ $('cSp').onclick=()=>go('spider');
 $('cFc').onclick=()=>go('freecell');
 document.querySelectorAll('#nSp button').forEach(b=>b.onclick=()=>go('spider',+b.dataset.s));
 $('nFc').onclick=()=>go('freecell',4);
-document.querySelectorAll('.more button').forEach(b=>b.onclick=()=>openPnl(b.dataset.t));
+document.querySelectorAll('.more button[data-t]').forEach(b=>b.onclick=()=>openPnl(b.dataset.t));
+$('bSet').onclick=openSet;
 addEventListener('keydown',e=>{overlayKey(e)});
 
 webPattern();
