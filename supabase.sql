@@ -44,11 +44,22 @@ create policy "read games" on public.games for select to anon using (true);
 create policy "add games" on public.games for insert to anon with check (true);
 
 -- Сводка для таблицы рекордов: по игроку, игре и уровню (числу мастей).
+-- Один игрок = одно имя: записи с одинаковым именем (регистр и лишние пробелы не важны),
+-- созданные на разных устройствах, считаются одним игроком — тем, что появился раньше.
 drop view if exists public.stats;
 create view public.stats with (security_invoker = on) as
+with canon as (
+  select p.id,
+         first_value(p.id) over w as player_id,
+         first_value(p.name) over w as name
+  from public.players p
+  -- translate — чтобы русские буквы приводились к строчным при любой локали базы
+  window w as (partition by lower(translate(regexp_replace(btrim(p.name), '\s+', ' ', 'g'),
+    'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ', 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя')) order by p.created_at, p.id)
+)
 select
-  p.id as player_id,
-  p.name,
+  c.player_id,
+  c.name,
   g.game,
   g.suits,
   count(*) as games,
@@ -57,8 +68,8 @@ select
   min(g.moves) filter (where g.won) as best_moves,
   min(g.seconds) filter (where g.won) as best_time
 from public.games g
-join public.players p on p.id = g.player_id
-group by p.id, p.name, g.game, g.suits;
+join canon c on c.id = g.player_id
+group by c.player_id, c.name, g.game, g.suits;
 
 grant select, insert on public.players, public.games to anon;
 grant select on public.stats to anon;

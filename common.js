@@ -8,7 +8,7 @@ const SUPA={url:'https://wfqnlssvxtpenboyuiqb.supabase.co',key:'sb_publishable_R
 const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'}};
 const HUB='./';
 const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1'};
-const PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1',LASTKEY='solitaire-last';
+const PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1',LASTKEY='solitaire-last',AKEY='spider-alias-v1';
 const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
 // «Сапёр»: уровень хранится в поле suits (1, 2, 4), как число мастей у «Паука»
 const ML={1:{name:'Новичок',w:9,h:9,m:10},2:{name:'Любитель',w:16,h:16,m:40},4:{name:'Профи',w:30,h:16,m:99}};
@@ -224,24 +224,65 @@ if(!P||!Array.isArray(P.list))P={list:[],cur:null};
 if(P.cur&&!P.list.some(p=>p.id===P.cur))P.cur=P.list.length?P.list[0].id:null;
 function curP(){return P.list.find(p=>p.id===P.cur)}
 function saveKey(game){const k=SAVEKEYS[game];return P.cur?k+':'+P.cur:k}
-function addPlayer(name){
+// Один игрок = одно имя на всех устройствах (регистр и лишние пробелы не важны).
+// Если такое имя уже есть в общей базе, берём ту запись; иначе создаём новую.
+const nameKey=n=>String(n).trim().replace(/\s+/g,' ').toLowerCase();
+async function addPlayer(name){
   name=name.trim().replace(/\s+/g,' ').slice(0,30);
   if(!name){toast('Введите имя');return null}
-  if(P.list.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('Такой игрок уже есть');return null}
-  const p={id:uid(),name};P.list.push(p);lsSet(PKEY,P);
-  queue('players',{id:p.id,name:p.name});
+  if(P.list.some(p=>nameKey(p.name)===nameKey(name))){toast('Такой игрок уже есть');return null}
+  const known=(await serverPlayers(3000)).get(nameKey(name));
+  if(P.list.some(p=>nameKey(p.name)===nameKey(name)))return null; // успели добавить, пока ждали ответ
+  const p=known?{id:known.id,name:known.name}:{id:uid(),name};
+  P.list.push(p);lsSet(PKEY,P);
+  if(known)toast('Нашёлся игрок '+known.name+' — статистика общая со всех устройств');
+  else queue('players',{id:p.id,name:p.name});
   return p;
 }
+// Игроки из общей базы: имя → самая ранняя запись с этим именем. Без связи — пустой список.
+// strict — при ошибке не молчать, а бросить её дальше
+async function serverPlayers(wait,strict){
+  if(!SUPA.url||!SUPA.key)return new Map();
+  try{
+    const req=api('players?select=id,name,created_at&order=created_at.asc,id.asc&limit=2000');
+    const rows=wait?await Promise.race([req,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),wait))]):await req;
+    const m=new Map();for(const r of rows){const k=nameKey(r.name);if(!m.has(k))m.set(k,r)}
+    linkPlayers(m);
+    return m;
+  }catch(e){if(strict)throw e;return new Map()}
+}
+// Игрок, созданный на этом телефоне, когда в базе уже было такое имя (например, без связи),
+// переводится на ту запись: партии, сохранённые игры и текущий игрок. Старые партии на сервере
+// всё равно засчитываются этому имени — сводка stats объединяет одинаковые имена.
+function linkPlayers(m){
+  const alias=lsGet(AKEY,{});let changed=false;
+  for(const p of P.list){
+    const c=m.get(nameKey(p.name));
+    if(!c||c.id===p.id||P.list.some(x=>x.id===c.id))continue;
+    const old=p.id;alias[old]=c.id;p.id=c.id;p.name=c.name;if(P.cur===old)P.cur=c.id;changed=true;
+    lsSet(GKEY,lsGet(GKEY,[]).map(g=>g.player_id===old?Object.assign(g,{player_id:c.id}):g));
+    for(const k of Object.values(SAVEKEYS)){
+      const sv=lsGet(k+':'+old,null);if(!sv)continue;
+      if(!localStorage.getItem(k+':'+c.id)){if(sv.S)sv.S.pid=c.id;lsSet(k+':'+c.id,sv)}
+      try{localStorage.removeItem(k+':'+old)}catch(_){}
+    }
+  }
+  if(!changed)return;
+  lsSet(AKEY,alias);lsSet(PKEY,P);
+  if(HK){updChip();if(HK.game==='hub')HK.reload()}
+}
+const realId=id=>lsGet(AKEY,{})[id]||id;
 
 // ---------- статистика ----------
 // g: {id, player_id, game, suits, won, score, moves, seconds}
 function recordGame(g){
   if(!g.player_id||!g.moves)return;
+  g.player_id=realId(g.player_id);
   g.finished_at=new Date().toISOString();
   const all=lsGet(GKEY,[]);all.push(g);if(all.length>3000)all.splice(0,all.length-3000);lsSet(GKEY,all);
   queue('games',g);
 }
-function games(pid){return lsGet(GKEY,[]).filter(g=>g.player_id===pid)}
+function games(pid){return lsGet(GKEY,[]).filter(g=>realId(g.player_id)===pid)}
 const vkey=g=>(g.game||'spider')+':'+g.suits;
 // Рекорд: в «Пауке» — лучший счёт, во FreeCell — меньше всего ходов, в «Сапёре» — лучшее время
 function summary(list){
@@ -292,9 +333,11 @@ async function sync(){
       const q=lsGet(QKEY,{players:[],games:[]}),ids=new Set(done);
       q[t]=q[t].filter(r=>!ids.has(r.id));lsSet(QKEY,q);
     }
+    if(!linked){linked=true;serverPlayers()}
   }catch(_){}
   syncing=false;
 }
+let linked=false;
 
 // ---------- окна ----------
 let HK=null,toastT=0;
@@ -336,6 +379,7 @@ function mountUI(hooks){
     </section>
     <section id="tme" hidden>
       <h3 id="meName"></h3>
+      <p id="meNote" class="note"></p>
       <div class="scroll"><table id="meTab"></table></div>
       <h4>Последние партии</h4>
       <ol id="meLast" class="last"></ol>
@@ -351,7 +395,7 @@ function mountUI(hooks){
 <div id="hello" class="ov" hidden>
   <form id="helloF" class="box" role="dialog" aria-modal="true" aria-labelledby="hT">
     <h2 id="hT">Кто играет?</h2>
-    <p>Имя нужно для статистики и общей таблицы рекордов. Других игроков можно добавить потом, нажав на имя вверху.</p>
+    <p>Имя нужно для статистики и общей таблицы рекордов. Уже играли на другом устройстве — введите то же имя, и статистика будет общей. Других игроков можно добавить потом, нажав на имя вверху.</p>
     <input id="helloName" maxlength="30" placeholder="Имя" autocomplete="off" aria-label="Имя игрока">
     <button id="bHello">Играть</button>
   </form>
@@ -367,14 +411,16 @@ function mountUI(hooks){
     if(b.dataset.id!==P.cur){HK.save();P.cur=b.dataset.id;lsSet(PKEY,P);$('dlg').hidden=true;HK.reload();toast('Играет '+curP().name)}
     closePnl();
   });
-  $('plAdd').addEventListener('submit',e=>{
+  $('plAdd').addEventListener('submit',async e=>{
     e.preventDefault();
-    const p=addPlayer($('plName').value);if(!p)return;
+    const b=e.submitter||$('plAdd').querySelector('button');b.disabled=true;
+    const p=await addPlayer($('plName').value);b.disabled=false;if(!p)return;
     $('plName').value='';HK.save();P.cur=p.id;lsSet(PKEY,P);$('dlg').hidden=true;HK.reload();closePnl();toast('Играет '+p.name);
   });
-  $('helloF').addEventListener('submit',e=>{
+  $('helloF').addEventListener('submit',async e=>{
     e.preventDefault();
-    const p=addPlayer($('helloName').value);if(!p)return;
+    $('bHello').disabled=true;
+    const p=await addPlayer($('helloName').value);$('bHello').disabled=false;if(!p)return;
     P.cur=p.id;lsSet(PKEY,P);
     HK.adopt(p.id);
     $('hello').hidden=true;updChip();
@@ -458,8 +504,8 @@ function drawPlayers(){
 }
 // Все игроки со всех устройств: из таблицы players и сводки stats
 async function drawAll(){
-  const mine=new Set(P.list.map(p=>p.id));
   const draw=(rows,note)=>{
+    const mine=new Set(P.list.map(p=>p.id));
     rows.sort((a,b)=>b.games-a.games||a.name.localeCompare(b.name,'ru'));
     $('allNote').textContent=note;
     $('allTab').innerHTML='<tr><th class="l">Игрок</th><th>Партий</th><th>Побед</th></tr>'+(rows.length?rows.map(r=>
@@ -470,9 +516,9 @@ async function drawAll(){
   if(!$('allTab').rows.length)draw(local(),'Загружаю…');
   try{
     await sync();
-    const [pl,st]=await Promise.all([api('players?select=id,name&limit=1000'),api('stats?select=player_id,games,wins&limit=5000')]);
+    const [pl,st]=await Promise.all([serverPlayers(0,true),api('stats?select=player_id,games,wins&limit=5000')]);
     if($('pnl').hidden||tab!=='pl')return;
-    const by=new Map(pl.map(p=>[p.id,{id:p.id,name:p.name,games:0,wins:0}]));
+    const by=new Map([...pl.values()].map(p=>[p.id,{id:p.id,name:p.name,games:0,wins:0}]));
     for(const r of st){const x=by.get(r.player_id);if(x){x.games+=Number(r.games)||0;x.wins+=Number(r.wins)||0}}
     const w=pending();
     draw([...by.values()],`Со всех устройств: ${by.size} ${plural(by.size,'игрок','игрока','игроков')}. Ваши выделены цветом.`+(w?` Ещё ${w} ${plural(w,'партия','партии','партий')} с этого телефона ждут отправки.`:''));
@@ -481,15 +527,38 @@ async function drawAll(){
     draw(local(),'Нет связи с сервером — показаны игроки этого телефона.');
   }
 }
+// Таблица — со всех устройств (сводка stats + партии, что ещё ждут отправки), последние партии — с этого телефона
 function drawMe(){
-  const p=curP(),list=games(P.cur),s=summary(list);
+  const p=curP(),pid=P.cur,list=games(pid);
   $('meName').textContent=p?p.name:'';
-  $('meTab').innerHTML='<tr><th>Игра</th><th>Партий</th><th>Побед</th><th>Рекорд</th><th>Время</th></tr>'+VARIANTS.map(v=>{const r=s[v.k];
-    return`<tr><td>${v.short}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${bestText(v.game,r.best)}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`}).join('');
+  const table=(s,note)=>{
+    $('meNote').textContent=note;
+    $('meTab').innerHTML='<tr><th>Игра</th><th>Партий</th><th>Побед</th><th>Рекорд</th><th>Время</th></tr>'+VARIANTS.map(v=>{const r=s[v.k];
+      return`<tr><td>${v.short}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${bestText(v.game,r.best)}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`}).join('');
+  };
+  table(summary(list),SUPA.url?'Загружаю статистику со всех устройств…':'');
   const last=list.slice(-10).reverse();
   $('meLast').innerHTML=last.length?last.map(g=>{const v=VARIANTS.find(x=>x.k===vkey(g))||VARIANTS[0];
     const res=!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
     return`<li><span>${dt(g.finished_at)} · ${v.label}</span><span>${res} · ${fmt(g.seconds)}</span></li>`}).join(''):'<li><span>Пока нет законченных партий</span></li>';
+  if(!SUPA.url||!SUPA.key||!pid)return;
+  (async()=>{
+    try{
+      await sync();
+      const rows=await api(`stats?select=game,suits,games,wins,best_score,best_moves,best_time&player_id=eq.${encodeURIComponent(pid)}`);
+      if($('pnl').hidden||tab!=='me'||P.cur!==pid)return;
+      const wait=summary(lsGet(QKEY,{games:[]}).games.filter(g=>realId(g.player_id)===pid)),n=x=>x==null?null:Number(x);
+      const pick=(a,b,hi)=>a==null?b:b==null?a:hi?Math.max(a,b):Math.min(a,b);
+      const s={};
+      for(const v of VARIANTS){
+        const r=rows.find(x=>x.game+':'+x.suits===v.k)||{},w=wait[v.k],m=BEST[v.game];
+        const time=pick(n(r.best_time),w.time,false);
+        s[v.k]={games:(n(r.games)||0)+w.games,wins:(n(r.wins)||0)+w.wins,time,
+          best:m==='time'?time:m==='moves'?pick(n(r.best_moves),w.best,false):pick(n(r.best_score),w.best,true)};
+      }
+      table(s,'Со всех устройств, где играл '+(p?p.name:'этот игрок')+'.');
+    }catch(_){if(!$('pnl').hidden&&tab==='me'&&P.cur===pid)$('meNote').textContent='Нет связи с сервером — показаны партии этого телефона.'}
+  })();
 }
 async function drawTop(){
   const k=topK,v=VARIANTS.find(x=>x.k===k)||VARIANTS[0],mine=new Set(P.list.map(p=>p.id)),mode=BEST[v.game];
