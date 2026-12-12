@@ -33,13 +33,23 @@ const SP=['M50 4C36 28 6 40 6 64c0 15 11 25 24 25 8 0 14-4 17-9-1 9-5 15-12 18h3
 'M50 3 89 50 50 97 11 50z'];
 const SU=SP.map(d=>`<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`);
 const RK=['','Т','2','3','4','5','6','7','8','9','10','В','Д','К'];
+// Колода «Алиса»: на тузах, валетах, дамах и королях — гравюры Джона Тенниела (1865), окрашенные в цвет масти
+const PIC_S='shcd',PIC_R={1:'a',11:'j',12:'q',13:'k'};
+function faceHtml(cd){
+  const court=cd.r>10;
+  if(LOOK.deck==='alice'&&PIC_R[cd.r])
+    return`<div class="f p"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><i class="pic" style="--pic:url(alice/${PIC_S[cd.s]}${PIC_R[cd.r]}.webp)"></i></div>`;
+  return`<div class="f${court?' c':''}"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><em>${court?RK[cd.r]:SU[cd.s]}</em></div>`;
+}
 function cardEl(cd){
-  const el=document.createElement('div'),court=cd.r>10;
+  const el=document.createElement('div');
   el.className='cd'+(cd.s%2?' r':'');
-  el.dataset.id=cd.id;
-  el.innerHTML=`<div class="f${court?' c':''}"><span class="tl">${RK[cd.r]}</span><span class="tr">${SU[cd.s]}</span><em>${court?RK[cd.r]:SU[cd.s]}</em></div>`;
+  el.dataset.id=cd.id;el.dataset.s=cd.s;el.dataset.r=cd.r;
+  el.innerHTML=faceHtml(cd);
   return el;
 }
+// Перерисовать лица всех карт на странице (после смены колоды)
+function refaceAll(){document.querySelectorAll('.cd[data-r]').forEach(el=>{if(!el.closest('.dk'))el.innerHTML=faceHtml({s:+el.dataset.s,r:+el.dataset.r})})}
 // ---------- внешний вид: рубашки и цвет стола ----------
 const SETKEY='solitaire-look';
 const svgUrl=body=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140' preserveAspectRatio='xMidYMid slice'>${body}</svg>`)}")`;
@@ -64,6 +74,7 @@ const BACKS=[
   {id:'scale',name:'Чешуя',bg:'linear-gradient(155deg,#2c55a0,#13254f)',svg:()=>`<defs><pattern id='p' width='12' height='12' x='2' patternUnits='userSpaceOnUse'><path d='M0 12A6 6 0 0 1 12 12M-6 6A6 6 0 0 1 6 6M6 6A6 6 0 0 1 18 6' fill='none' stroke='${C}' stroke-opacity='.33' stroke-width='.8'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><circle cx='50' cy='70' r='17' fill='#183066' stroke='${C}' stroke-opacity='.7' stroke-width='1.3'/><circle cx='50' cy='70' r='10' fill='none' stroke='${C}' stroke-opacity='.5' stroke-width='.8'/>`},
   {id:'tartan',name:'Клетка',bg:'linear-gradient(155deg,#2f7040,#143a20)',svg:()=>`<defs><pattern id='p' width='20' height='20' patternUnits='userSpaceOnUse'><rect y='7' width='20' height='6' fill='#000' fill-opacity='.22'/><rect x='7' width='6' height='20' fill='#000' fill-opacity='.22'/><rect x='9.4' width='1.2' height='20' fill='${C}' fill-opacity='.35'/><rect y='9.4' width='20' height='1.2' fill='#e8c24a' fill-opacity='.45'/><rect x='2' width='.6' height='20' fill='${C}' fill-opacity='.18'/><rect y='2' width='20' height='.6' fill='${C}' fill-opacity='.18'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/>`},
   {id:'sun',name:'Солнце',bg:'linear-gradient(155deg,#d18a2c,#7a3a0e)',svg:sunSvg},
+  {id:'cat',name:'Чеширский Кот',bg:'linear-gradient(155deg,#c42a40,#6e0d1f)',img:'alice/back.webp',svg:()=>`<defs><pattern id='p' width='16' height='16' x='2' patternUnits='userSpaceOnUse'><path d='M8 5.5c-1-1.6-3.6-1.2-3.6.9 0 1.6 1.8 2.8 3.6 4.3 1.8-1.5 3.6-2.7 3.6-4.3 0-2.1-2.6-2.5-3.6-.9z' fill='${C}' fill-opacity='.16'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><rect x='9' y='9' width='82' height='122' rx='5' fill='none' stroke='${C}' stroke-opacity='.55' stroke-width='1'/><ellipse cx='50' cy='70' rx='33' ry='30' fill='#8a1529' stroke='${C}' stroke-opacity='.7' stroke-width='1.2'/>`},
   {id:'dots',name:'Горошек',bg:'linear-gradient(155deg,#474a54,#1c1e24)',svg:()=>`<defs><pattern id='p' width='10' height='10' patternUnits='userSpaceOnUse'><circle cx='5' cy='5' r='1.6' fill='${C}' fill-opacity='.32'/><circle cx='0' cy='0' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='10' cy='0' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='0' cy='10' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='10' cy='10' r='.8' fill='${C}' fill-opacity='.2'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><rect x='30' y='46' width='40' height='48' rx='6' fill='none' stroke='#43d9c6' stroke-opacity='.75' stroke-width='1.4'/><rect x='36' y='52' width='28' height='36' rx='3' fill='none' stroke='${C}' stroke-opacity='.45' stroke-width='.8'/>`}
 ];
 // felt — середина стола, felt2 — подсветка сверху, bar — шапка и низ, box — окна, mute — второстепенный текст
@@ -75,10 +86,11 @@ const FELTS=[
   {id:'walnut',name:'Орех',felt:'#4a2f1c',felt2:'#6c462a',bar:'#22150c',box:'#2b1b10',mute:'#ddc9b7'},
   {id:'plum',name:'Слива',felt:'#3a1846',felt2:'#58296b',bar:'#1b0a21',box:'#25102d',mute:'#d6c2de'}
 ];
-let LOOK=Object.assign({back:'web',felt:'wine'},lsGet(SETKEY,{}));
+const DECKS=[{id:'classic',name:'Классическая'},{id:'alice',name:'Алиса'}];
+let LOOK=Object.assign({back:'web',felt:'wine',deck:'classic'},lsGet(SETKEY,{}));
 const backOf=id=>BACKS.find(b=>b.id===id)||BACKS[0];
 const feltOf=id=>FELTS.find(f=>f.id===id)||FELTS[0];
-const backCss=b=>`${svgUrl(b.svg())} center/cover no-repeat,${b.bg}`;
+const backCss=b=>(b.img?`url(${b.img}) center/66% auto no-repeat,`:'')+`${svgUrl(b.svg())} center/cover no-repeat,${b.bg}`;
 function applyLook(){
   const r=document.documentElement.style,b=backOf(LOOK.back),f=feltOf(LOOK.felt);
   r.setProperty('--back',backCss(b));
@@ -94,6 +106,8 @@ function openSet(){
   <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="setT">
     <button id="setX" class="x" aria-label="Закрыть">×</button>
     <h2 id="setT">Настройки</h2>
+    <h4>Колода</h4>
+    <div class="decks" id="setD">${DECKS.map(d=>`<button data-id="${d.id}"><span class="dk" data-deck="${d.id}"></span><span>${d.name}</span></button>`).join('')}</div>
     <h4>Рубашка карт</h4>
     <div class="backs" id="setB">${BACKS.map(b=>`<button data-id="${b.id}"><i style="background:${esc(backCss(b))}"></i><span>${b.name}</span></button>`).join('')}</div>
     <h4>Цвет стола</h4>
@@ -104,12 +118,26 @@ function openSet(){
     const close=()=>{$('set').hidden=true};
     $('setX').onclick=close;$('setOk').onclick=close;
     $('set').addEventListener('click',e=>{if(e.target.id==='set')close()});
-    const pick=(box,key)=>$(box).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;LOOK[key]=b.dataset.id;lsSet(SETKEY,LOOK);applyLook();markSet()});
-    pick('setB','back');pick('setF','felt');
+    const pick=(box,key)=>$(box).addEventListener('click',e=>{
+      const b=e.target.closest('button');if(!b||LOOK[key]===b.dataset.id)return;
+      LOOK[key]=b.dataset.id;
+      // к «Алисе» — рубашка с Чеширским Котом, но её можно поменять
+      if(key==='deck')LOOK.back=LOOK.deck==='alice'?'cat':LOOK.back==='cat'?'web':LOOK.back;
+      lsSet(SETKEY,LOOK);applyLook();if(key==='deck')refaceAll();markSet();
+      dispatchEvent(new Event('lookchange'));
+    });
+    pick('setD','deck');pick('setB','back');pick('setF','felt');
   }
   markSet();$('set').hidden=false;
 }
 function markSet(){
+  document.querySelectorAll('#setD button').forEach(b=>b.classList.toggle('on',b.dataset.id===LOOK.deck));
+  document.querySelectorAll('#setD .dk').forEach(box=>{
+    if(box.firstChild)return;
+    const keep=LOOK.deck;LOOK.deck=box.dataset.deck;
+    [[1,13],[0,12],[3,1]].forEach(([s,r],i)=>{const el=cardEl({id:-1,s,r});el.classList.add('up');el.style.transform=`translate(${i*30}px,${Math.abs(i-1)*4}px) rotate(${(i-1)*8}deg)`;box.appendChild(el)});
+    LOOK.deck=keep;
+  });
   document.querySelectorAll('#setB button').forEach(b=>b.classList.toggle('on',b.dataset.id===backOf(LOOK.back).id));
   document.querySelectorAll('#setF button').forEach(b=>b.classList.toggle('on',b.dataset.id===feltOf(LOOK.felt).id));
 }

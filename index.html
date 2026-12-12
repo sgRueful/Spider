@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=5">
+<link rel="stylesheet" href="common.css?v=6">
 <style>
 body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar))}
 .hub header{background:none}
@@ -70,7 +70,7 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script>
 {
 // Картинки на плитках — настоящие карты из игры
@@ -125,6 +125,7 @@ mountUI({
 draw();place();
 const ro=new ResizeObserver(place);ro.observe($('aSp'));
 addEventListener('pageshow',draw);
+addEventListener('lookchange',place);
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
