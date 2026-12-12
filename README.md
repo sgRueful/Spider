@@ -17,3 +17,25 @@
 Общий код обеих игр — `common.js` и `common.css`. На главном экране есть «Настройки»: колода, рубашка карт, цвет стола, ход по нажатию на карту (одно нажатие, двойное или выключено) и автоматическая отправка карт в «дом» во FreeCell (всегда, в конце партии, никогда); выбор хранится на телефоне. Шестерёнка в шапке игры открывает те же настройки.
 
 Колода «Алиса» (выбирается в «Настройках»): на тузах, валетах, дамах и королях — иллюстрации Джона Тенниела к «Алисе в Стране чудес» (1865), общественное достояние; исходные сканы — Wikimedia Commons. Картинки обрезаны и переведены в одноцветные маски (папка `alice/`), цвет берётся из масти.
+
+Все иллюстрации Тенниела к «Алисе» на Wikimedia Commons: https://commons.wikimedia.org/wiki/Category:John_Tenniel%27s_illustrations_of_Alice%27s_Adventures_in_Wonderland
+
+| Карта | Кто | Исходный файл |
+|---|---|---|
+| К♥ | Король червей | [Alice par John Tenniel 41.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_41.png) |
+| Д♥ | Королева червей | [Alice par John Tenniel 29.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_29.png) |
+| В♥ | Валет червей с короной | [Alice par John Tenniel 29.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_29.png) |
+| Т♥ | Алиса с фламинго | [Alice par John Tenniel 30.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_30.png) |
+| К♠ | Грифон | [Gryphon.png](https://commons.wikimedia.org/wiki/File:Gryphon.png) |
+| Д♠ | Герцогиня | [Alice par John Tenniel 32.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_32.png) |
+| В♠ | Садовники-карты | [Alice par John Tenniel 28.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_28.png) |
+| Т♠ | Чеширский Кот | [Cheshire Cat Tenniel.png](https://commons.wikimedia.org/wiki/File:Cheshire_Cat_Tenniel.png) |
+| К♣ | Додо | [Alice par John Tenniel 09.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_09.png) |
+| Д♣ | Алиса | [Alice par John Tenniel 05.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_05.png) |
+| В♣ | Белый Кролик | [Alice par John Tenniel 02.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_02.png) |
+| Т♣ | Алиса с «Выпей меня» | [Alice par John Tenniel 04.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_04.png) |
+| К♦ | Шляпник | [Alice par John Tenniel 38.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_38.png) |
+| Д♦ | Алиса с поросёнком | [Alice par John Tenniel 22.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_22.png) |
+| В♦ | Кролик-глашатай | [Alice par John Tenniel 37.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_37.png) |
+| Т♦ | Гусеница | [Alice par John Tenniel 15.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_15.png) |
+| рубашка | Чеширский Кот | [Alice par John Tenniel 31.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_31.png) |
