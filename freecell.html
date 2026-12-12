@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>FreeCell</title>
+<meta name="description" content="Пасьянс FreeCell: четыре свободные ячейки, восемь столбцов. Работает без интернета.">
+<meta name="theme-color" content="#26080f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+<header>
+  <h1>FreeCell</h1>
+  <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
+  <span id="lvl">FreeCell</span>
+  <div class="stats"><span>Ходы<b id="moves">0</b></span><span>Время<b id="time">0:00</b></span></div>
+</header>
+<main id="board" aria-label="Игровой стол"></main>
+<nav>
+  <button id="bNew">Новая</button>
+  <button id="bUndo">Отменить</button>
+  <button id="bHint">Подсказка</button>
+  <button id="bRe">Заново</button>
+</nav>
+<script src="common.js"></script>
+<script>
+{
+// FreeCell: 8 столбцов, 4 свободные ячейки, 4 «дома» по мастям от туза до короля.
+// В столбцы карты кладутся по убыванию с чередованием цвета.
+const G='freecell';
+const board=$('board');
+const els=new Map(),slots={cols:[],cells:[],found:[]};
+let S=null,undo=[],L={},drag=null,hl=null,hlT=0,hintList=null,hintI=0,tgEl=null;
+const red=cd=>cd.s%2===1;
+const canStack=(a,b)=>a.r===b.r+1&&red(a)!==red(b);
+
+function deck(){const a=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)a.push({id:s*13+r-1,s,r,up:true});return shuffle(a)}
+
+function record(won){
+  if(!S||S.rec||!S.moves)return;
+  S.rec=true;
+  recordGame({id:S.gid||uid(),player_id:S.pid||P.cur,game:G,suits:4,won,score:0,moves:S.moves,seconds:S.time});
+}
+
+function start(cols){
+  S={game:G,cols:JSON.parse(JSON.stringify(cols)),cells:[null,null,null,null],found:[[],[],[],[]],moves:0,time:0,won:false,gid:uid(),pid:P.cur,deal:cols};
+  undo=[];
+  build(true);
+  autoPlay();
+  after();
+}
+function newGame(){
+  if(S&&!S.won)record(false);
+  const d=deck(),cols=Array.from({length:8},()=>[]);
+  d.forEach((cd,i)=>cols[i%8].push(cd));
+  start(cols);
+}
+function restart(){
+  if(!S||S.won)return;
+  if(!S.moves){toast('Партия и так в начале');return}
+  record(false);
+  start(S.deal);
+  toast('Та же раздача сначала');
+}
+
+function build(anim){
+  for(const el of els.values())el.remove();
+  els.clear();
+  const frag=document.createDocumentFragment();
+  for(const cd of [...S.cols.flat(),...S.cells.filter(Boolean),...S.found.flat()]){const el=cardEl(cd);el.classList.add('up');els.set(cd.id,el);frag.appendChild(el)}
+  board.appendChild(frag);
+  board.classList.add('nt');
+  if(anim){for(const el of els.values())el.style.transform=`translate(${L.W/2-L.cw/2}px,${-L.ch*1.2}px)`}
+  else render();
+  void board.offsetWidth;
+  board.classList.remove('nt');
+  if(anim){
+    S.cols.forEach((col,c)=>col.forEach((cd,i)=>{els.get(cd.id).style.transitionDelay=(i*8+c)*12+'ms'}));
+    setTimeout(()=>{for(const el of els.values())el.style.transitionDelay=''},1500);
+  }
+}
+
+function initSlots(){
+  const mk=(cls,html)=>{const s=document.createElement('div');s.className='slot'+(cls?' '+cls:'');if(html)s.innerHTML=html;board.appendChild(s);return s};
+  for(let c=0;c<8;c++)slots.cols.push(mk());
+  for(let i=0;i<4;i++)slots.cells.push(mk('cell'));
+  for(let s=0;s<4;s++)slots.found.push(mk('fd',`<span class="fs">${SU[s]}</span>`));
+}
+
+function layout(){
+  const W=board.clientWidth,H=board.clientHeight;
+  const pad=Math.max(6,Math.min(22,W*.016)),gap=Math.max(4,Math.min(18,W*.014));
+  let cw=(W-pad*2-gap*7)/8;
+  cw=Math.max(20,Math.min(cw,(H-pad*2)/4.2,130));
+  const ch=cw*1.4,step=cw+gap,x0=(W-(cw*8+gap*7))/2;
+  L={W,H,pad,cw,ch,step,x0,y0:pad,y1:pad+ch+Math.max(12,gap*1.8)};
+  board.style.setProperty('--cw',cw+'px');board.style.setProperty('--ch',ch+'px');
+  slots.cols.forEach((s,c)=>s.style.transform=`translate(${x0+c*step}px,${L.y1}px)`);
+  slots.cells.forEach((s,i)=>s.style.transform=`translate(${x0+i*step}px,${L.y0}px)`);
+  slots.found.forEach((s,i)=>s.style.transform=`translate(${x0+(4+i)*step}px,${L.y0}px)`);
+}
+
+function colY(col){
+  const avail=L.H-L.y1-L.pad-L.ch,up=Math.max(L.ch*.27,Math.max(12,L.cw*.25)+6);
+  const need=up*Math.max(0,col.length-1),k=need>avail&&need>0?avail/need:1,ys=[];
+  for(let i=0;i<col.length;i++)ys.push(L.y1+i*up*k);
+  return ys;
+}
+
+function place(cd,x,y,z,rot){
+  const el=els.get(cd.id);el._x=x;el._y=y;
+  el.style.transform=`translate(${x}px,${y}px)`+(rot?` rotate(${rot}rad)`:'');
+  el.style.zIndex=z;
+}
+
+function render(){
+  if(!S)return;
+  if(S.won){renderWin();return}
+  S.cols.forEach((col,c)=>{const ys=colY(col),x=L.x0+c*L.step;col.forEach((cd,i)=>place(cd,x,ys[i],10+i))});
+  S.cells.forEach((cd,i)=>cd&&place(cd,L.x0+i*L.step,L.y0,10));
+  S.found.forEach((f,s)=>f.forEach((cd,k)=>place(cd,L.x0+(4+s)*L.step,L.y0,10+k)));
+}
+function renderWin(){
+  const cx=L.W/2,cy=L.H*.42,R=Math.max(L.ch,Math.min(L.W,L.H*.84)/2-L.ch*.5);
+  S.found.forEach((f,s)=>{const a=s/4*Math.PI*2-Math.PI/4;f.forEach((cd,k)=>{const r=R*(.16+.84*k/12);place(cd,cx+Math.cos(a)*r-L.cw/2,cy+Math.sin(a)*r-L.ch/2,300+k,a+Math.PI/2)})});
+}
+
+// ---------- правила ----------
+function where(id){
+  for(let c=0;c<8;c++){const i=S.cols[c].findIndex(cd=>cd.id===id);if(i>=0)return{t:'col',c,i}}
+  const i=S.cells.findIndex(cd=>cd&&cd.id===id);if(i>=0)return{t:'cell',i};
+  return{t:'found'};
+}
+function listOf(src){return src.t==='cell'?[S.cells[src.i]]:S.cols[src.c].slice(src.i)}
+function isSeq(col,i){for(let k=i;k<col.length-1;k++)if(!canStack(col[k],col[k+1]))return false;return true}
+// Сколько карт можно перенести за раз: (свободные ячейки + 1) × 2^(пустые столбцы)
+function maxMove(toEmpty){
+  const free=S.cells.filter(c=>!c).length,empty=S.cols.filter(c=>!c.length).length-(toEmpty?1:0);
+  return (free+1)*2**Math.max(0,empty);
+}
+const fits=cd=>S.found[cd.s].length===cd.r-1;
+function canDrop(src,list,tgt){
+  const n=list.length,cd=list[0];
+  if(tgt.t==='found')return n===1&&fits(cd);
+  if(tgt.t==='cell')return n===1&&!(src.t==='cell'&&src.i===tgt.i)&&!S.cells[tgt.i];
+  if(src.t==='col'&&src.c===tgt.c)return false;
+  const col=S.cols[tgt.c];
+  if(!col.length)return n<=maxMove(true);
+  return canStack(col[col.length-1],cd)&&n<=maxMove(false);
+}
+
+function pushUndo(){undo.push(JSON.parse(JSON.stringify({cols:S.cols,cells:S.cells,found:S.found,moves:S.moves})));if(undo.length>500)undo.shift()}
+
+function take(src){
+  if(src.t==='cell'){const cd=S.cells[src.i];S.cells[src.i]=null;return[cd]}
+  return S.cols[src.c].splice(src.i);
+}
+function put(list,tgt){
+  if(tgt.t==='found')S.found[list[0].s].push(list[0]);
+  else if(tgt.t==='cell')S.cells[tgt.i]=list[0];
+  else S.cols[tgt.c].push(...list);
+}
+function move(src,tgt){
+  pushUndo();
+  put(take(src),tgt);
+  S.moves++;
+  autoPlay();
+  after();
+  if(S.found.every(f=>f.length===13))win();
+}
+
+// Карты сами уходят в «дом», когда это ничему не мешает:
+// двойки и тузы — всегда, остальные — если обе масти другого цвета уже доросли до r-1.
+// Если все столбцы уже разложены по убыванию — собираем всё.
+function autoPlay(){
+  const sorted=()=>!S.cells.some(Boolean)&&S.cols.every(col=>col.every((cd,k)=>!k||col[k-1].r>cd.r));
+  const safe=cd=>cd.r<=2||S.found.every((f,s)=>(s%2===1)===red(cd)||f.length>=cd.r-1);
+  const flown=[];let go=true;
+  while(go){
+    go=false;const all=sorted();
+    const tops=[...S.cells.map((cd,i)=>cd&&{cd,src:{t:'cell',i}}),...S.cols.map((col,c)=>col.length&&{cd:col[col.length-1],src:{t:'col',c,i:col.length-1}})].filter(Boolean);
+    for(const {cd,src} of tops){if(fits(cd)&&(all||safe(cd))){put(take(src),{t:'found'});flown.push(cd);go=true;break}}
+  }
+  flown.forEach((cd,k)=>{const el=els.get(cd.id);el.style.transitionDelay=k*70+'ms';setTimeout(()=>{el.style.transitionDelay=''},k*70+400)});
+}
+
+function doUndo(){
+  if(!S||S.won||!undo.length)return;
+  const o=undo.pop(),m=S.moves;
+  S.cols=o.cols;S.cells=o.cells;S.found=o.found;S.moves=m+1;
+  after();
+}
+
+// Тап по карте: в «дом», на подходящую карту, в пустой столбец, в свободную ячейку
+function autoMove(src){
+  const list=listOf(src),cd=list[0];
+  if(canDrop(src,list,{t:'found'}))return move(src,{t:'found'});
+  const c0=src.t==='col'?src.c:-1;
+  for(let k=1;k<=8;k++){const c=(Math.max(c0,0)+k)%8;if(S.cols[c].length&&canDrop(src,list,{t:'col',c}))return move(src,{t:'col',c})}
+  if(src.t==='cell'||src.i>0){const c=S.cols.findIndex(col=>!col.length);if(c>=0&&canDrop(src,list,{t:'col',c}))return move(src,{t:'col',c})}
+  if(src.t==='col'&&list.length===1){const i=S.cells.findIndex(x=>!x);if(i>=0)return move(src,{t:'cell',i})}
+  flash(list.map(x=>els.get(x.id)));
+  if(src.t==='col'&&list.length>1&&list.length>maxMove(false))toast(`Сейчас можно перенести не больше ${maxMove(false)} ${plural(maxMove(false),'карты','карт','карт')}`);
+}
+
+function findHints(){
+  const out=[],srcs=[];
+  S.cells.forEach((cd,i)=>{if(cd)srcs.push({t:'cell',i})});
+  S.cols.forEach((col,c)=>{if(!col.length)return;let i=col.length-1;while(i>0&&canStack(col[i-1],col[i]))i--;for(let k=i;k<col.length;k++)srcs.push({t:'col',c,i:k})});
+  for(const src of srcs){
+    const list=listOf(src),cd=list[0];
+    if(list.length===1&&fits(cd))out.push({src,tgt:{t:'found'},v:10});
+    for(let c=0;c<8;c++){
+      if(!S.cols[c].length||!canDrop(src,list,{t:'col',c}))continue;
+      let v=src.t==='cell'?6:3;
+      if(src.t==='col'){const below=S.cols[src.c][src.i-1];if(below&&canStack(below,cd))continue;if(!below)v+=2}
+      out.push({src,tgt:{t:'col',c},v});
+    }
+  }
+  if(!out.length){
+    const e=S.cols.findIndex(col=>!col.length);
+    if(e>=0)for(const src of srcs){
+      if(src.t==='col'&&(src.i===0||(src.i>0&&canStack(S.cols[src.c][src.i-1],S.cols[src.c][src.i]))))continue;
+      if(canDrop(src,listOf(src),{t:'col',c:e}))out.push({src,tgt:{t:'col',c:e},v:1});
+    }
+    const f=S.cells.findIndex(x=>!x);
+    if(f>=0)S.cols.forEach((col,c)=>{if(col.length>1)out.push({src:{t:'col',c,i:col.length-1},tgt:{t:'cell',i:f},v:0})});
+  }
+  return out.sort((a,b)=>b.v-a.v);
+}
+function tgtEl(tgt,cd){
+  if(tgt.t==='found'){const f=S.found[cd.s];return f.length?els.get(f[f.length-1].id):slots.found[cd.s]}
+  if(tgt.t==='cell')return S.cells[tgt.i]?els.get(S.cells[tgt.i].id):slots.cells[tgt.i];
+  const col=S.cols[tgt.c];return col.length?els.get(col[col.length-1].id):slots.cols[tgt.c];
+}
+function hint(){
+  if(!S||S.won)return;
+  if(!hintList){hintList=findHints();hintI=0}
+  clearHl();
+  if(!hintList.length){toast('Ходов не осталось. Попробуйте отменить несколько ходов или начать заново');return}
+  const h=hintList[hintI++%hintList.length],list=listOf(h.src);
+  hlEls([...list.map(cd=>els.get(cd.id)),tgtEl(h.tgt,list[0])]);
+}
+function hlEls(a){hl=a;a.forEach(e=>e.classList.add('hl'));clearTimeout(hlT);hlT=setTimeout(clearHl,1700)}
+function clearHl(){if(hl)hl.forEach(e=>e.classList.remove('hl'));hl=null}
+function flash(a){a.forEach(e=>e.classList.add('bad'));setTimeout(()=>a.forEach(e=>e.classList.remove('bad')),380)}
+function setTarget(el){if(el===tgEl)return;if(tgEl)tgEl.classList.remove('tg');tgEl=el;if(el)el.classList.add('tg')}
+
+// Куда бросили: верхний ряд — ячейки (слева) и «дом» (справа), ниже — столбцы
+function dropTarget(x,y){
+  const i=Math.max(0,Math.min(7,Math.round((x-L.x0)/L.step)));
+  if(y+L.ch/2<L.y1)return i<4?{t:'cell',i}:{t:'found'};
+  return{t:'col',c:i};
+}
+
+function stats(){
+  $('moves').textContent=S.moves;$('time').textContent=fmt(S.time);
+  $('bUndo').disabled=!undo.length||S.won;
+  $('bRe').disabled=S.won;
+  updChip();
+}
+function after(){hintList=null;clearHl();render();stats();save()}
+
+function save(){if(S)lsSet(saveKey(G),{S,undo:undo.slice(-80)})}
+function load(){return lsGet(saveKey(G),null)}
+function valid(s){try{return s&&s.game===G&&s.cols.length===8&&[...s.cols.flat(),...s.cells.filter(Boolean),...s.found.flat()].length===52}catch(_){return false}}
+function restore(sv){
+  if(sv&&valid(sv.S)&&!sv.S.won){S=sv.S;if(!S.gid)S.gid=uid();if(!S.pid)S.pid=P.cur;undo=Array.isArray(sv.undo)?sv.undo:[];build(false);after();return true}
+  return false;
+}
+
+function win(){
+  S.won=true;
+  record(true);
+  save();stats();
+  setTimeout(render,600);
+  setTimeout(()=>openDlg({won:true,text:`Ходов ${S.moves}, время ${fmt(S.time)}. Ещё партию?`,current:G+':4'}),1600);
+}
+
+board.addEventListener('pointerdown',e=>{
+  if(!S||S.won||drag||e.button>0)return;
+  const el=e.target.closest('.cd');if(!el)return;
+  const src=where(+el.dataset.id);
+  if(src.t==='found')return;
+  if(src.t==='col'&&!isSeq(S.cols[src.c],src.i)){flash([el]);return}
+  e.preventDefault();
+  drag={src,list:listOf(src).map(cd=>els.get(cd.id)),sx:e.clientX,sy:e.clientY,moved:false,pid:e.pointerId};
+  try{board.setPointerCapture(e.pointerId)}catch(_){}
+});
+board.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.pid)return;
+  const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(!drag.moved){if(Math.hypot(dx,dy)<7)return;drag.moved=true;clearHl();drag.list.forEach((el,k)=>{el.classList.add('drag');el.style.zIndex=1000+k})}
+  drag.list.forEach(el=>el.style.transform=`translate(${el._x+dx}px,${el._y+dy}px)`);
+  const list=listOf(drag.src),t=dropTarget(drag.list[0]._x+dx,drag.list[0]._y+dy);
+  setTarget(canDrop(drag.src,list,t)?tgtEl(t,list[0]):null);
+});
+function endDrag(e,cancel){
+  if(!drag||e.pointerId!==drag.pid)return;
+  const d=drag;drag=null;setTarget(null);
+  d.list.forEach(el=>el.classList.remove('drag'));
+  if(!d.moved){if(!cancel)autoMove(d.src);return}
+  const list=listOf(d.src),t=dropTarget(d.list[0]._x+e.clientX-d.sx,d.list[0]._y+e.clientY-d.sy);
+  if(!cancel&&canDrop(d.src,list,t))move(d.src,t);
+  else{
+    render();
+    if(!cancel&&t.t==='col'&&t.c!==d.src.c&&list.length>maxMove(!S.cols[t.c].length))toast(`Сейчас можно перенести не больше ${maxMove(!S.cols[t.c].length)} ${plural(maxMove(!S.cols[t.c].length),'карты','карт','карт')}`);
+  }
+}
+board.addEventListener('pointerup',e=>endDrag(e,false));
+board.addEventListener('pointercancel',e=>endDrag(e,true));
+board.addEventListener('contextmenu',e=>e.preventDefault());
+
+$('bNew').onclick=()=>openDlg({current:G+':4'});
+$('bUndo').onclick=doUndo;
+$('bHint').onclick=hint;
+$('bRe').onclick=restart;
+
+addEventListener('keydown',e=>{
+  if(overlayKey(e))return;
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();doUndo();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='KeyH')hint();
+  else if(e.code==='KeyU'||e.code==='Backspace')doUndo();
+  else if(e.code==='KeyN')$('bNew').click();
+});
+
+setInterval(()=>{
+  if(S&&!S.won&&S.moves>0&&!document.hidden){S.time++;$('time').textContent=fmt(S.time);if(S.time%15===0)save()}
+},1000);
+
+const ro=new ResizeObserver(()=>{if(drag)return;layout();board.classList.add('nt');render();void board.offsetWidth;board.classList.remove('nt')});
+
+webPattern();initSlots();layout();
+mountUI({
+  game:G,
+  variant:()=>G+':4',
+  save,
+  reload(){S=null;undo=[];if(!restore(load()))newGame()},
+  newGame,
+  adopt(pid){if(S){S.pid=pid;save();try{localStorage.removeItem(SAVEKEYS.freecell)}catch(_){}}stats()}
+});
+const fresh=takeNewHash();
+if(!restore(load())||fresh)newGame();
+ro.observe(board);
+
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

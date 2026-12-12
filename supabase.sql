@@ -1,4 +1,5 @@
--- Таблицы для статистики «Паука».
+-- Таблицы для статистики пасьянсов («Паук» и FreeCell).
+-- Скрипт можно выполнять повторно: данные он не трогает, только дополняет таблицы.
 -- Вставить целиком в Supabase: SQL Editor → New query → Run.
 -- Игра может только добавлять игроков и партии и читать статистику;
 -- изменить или удалить чужие записи через публичный ключ нельзя.
@@ -21,6 +22,11 @@ create table if not exists public.games (
   created_at timestamptz not null default now()
 );
 
+-- Какой пасьянс: spider или freecell (у старых записей — spider)
+alter table public.games add column if not exists game text not null default 'spider';
+alter table public.games drop constraint if exists games_game_check;
+alter table public.games add constraint games_game_check check (game in ('spider', 'freecell'));
+
 create index if not exists games_player_idx on public.games (player_id);
 
 alter table public.players enable row level security;
@@ -36,19 +42,22 @@ create policy "add players" on public.players for insert to anon with check (tru
 create policy "read games" on public.games for select to anon using (true);
 create policy "add games" on public.games for insert to anon with check (true);
 
--- Сводка для таблицы рекордов: по игроку и числу мастей.
-create or replace view public.stats with (security_invoker = on) as
+-- Сводка для таблицы рекордов: по игроку, пасьянсу и числу мастей.
+drop view if exists public.stats;
+create view public.stats with (security_invoker = on) as
 select
   p.id as player_id,
   p.name,
+  g.game,
   g.suits,
   count(*) as games,
   count(*) filter (where g.won) as wins,
   max(g.score) filter (where g.won) as best_score,
+  min(g.moves) filter (where g.won) as best_moves,
   min(g.seconds) filter (where g.won) as best_time
 from public.games g
 join public.players p on p.id = g.player_id
-group by p.id, p.name, g.suits;
+group by p.id, p.name, g.game, g.suits;
 
 grant select, insert on public.players, public.games to anon;
 grant select on public.stats to anon;
