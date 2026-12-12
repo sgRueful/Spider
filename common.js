@@ -248,6 +248,9 @@ function mountUI(hooks){
     <section id="tpl">
       <div id="plList" class="pl"></div>
       <form id="plAdd" class="add"><input id="plName" maxlength="30" placeholder="Имя нового игрока" autocomplete="off" aria-label="Имя нового игрока"><button>Добавить</button></form>
+      <h4>Все игроки</h4>
+      <p id="allNote" class="note"></p>
+      <div class="scroll"><table id="allTab"></table></div>
     </section>
     <section id="tme" hidden>
       <h3 id="meName"></h3>
@@ -365,6 +368,32 @@ function drawPlayers(){
   const all=lsGet(GKEY,[]);
   $('plList').innerHTML=P.list.map(p=>{const n=all.filter(g=>g.player_id===p.id).length;
     return`<button data-id="${esc(p.id)}" class="${p.id===P.cur?'on':''}"><span>${esc(p.name)}</span><small>${p.id===P.cur?'играет · ':''}${n} ${plural(n,'партия','партии','партий')}</small></button>`}).join('');
+  drawAll();
+}
+// Все игроки со всех устройств: из таблицы players и сводки stats
+async function drawAll(){
+  const mine=new Set(P.list.map(p=>p.id));
+  const draw=(rows,note)=>{
+    rows.sort((a,b)=>b.games-a.games||a.name.localeCompare(b.name,'ru'));
+    $('allNote').textContent=note;
+    $('allTab').innerHTML='<tr><th class="l">Игрок</th><th>Партий</th><th>Побед</th></tr>'+(rows.length?rows.map(r=>
+      `<tr class="${mine.has(r.id)?'mine':''}"><td class="l">${esc(r.name)}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td></tr>`).join(''):'<tr><td colspan="3" class="l">Пока никого нет</td></tr>');
+  };
+  const local=()=>{const all=lsGet(GKEY,[]);return P.list.map(p=>{const g=all.filter(x=>x.player_id===p.id);return{id:p.id,name:p.name,games:g.length,wins:g.filter(x=>x.won).length}})};
+  if(!SUPA.url||!SUPA.key){draw(local(),'Общая база не подключена — показаны игроки этого телефона.');return}
+  if(!$('allTab').rows.length)draw(local(),'Загружаю…');
+  try{
+    await sync();
+    const [pl,st]=await Promise.all([api('players?select=id,name&limit=1000'),api('stats?select=player_id,games,wins&limit=5000')]);
+    if($('pnl').hidden||tab!=='pl')return;
+    const by=new Map(pl.map(p=>[p.id,{id:p.id,name:p.name,games:0,wins:0}]));
+    for(const r of st){const x=by.get(r.player_id);if(x){x.games+=Number(r.games)||0;x.wins+=Number(r.wins)||0}}
+    const w=pending();
+    draw([...by.values()],`Со всех устройств: ${by.size} ${plural(by.size,'игрок','игрока','игроков')}. Ваши выделены цветом.`+(w?` Ещё ${w} ${plural(w,'партия','партии','партий')} с этого телефона ждут отправки.`:''));
+  }catch(e){
+    if(tab!=='pl')return;
+    draw(local(),'Нет связи с сервером — показаны игроки этого телефона.');
+  }
 }
 const rec=(v,b)=>b==null?'—':v.game==='freecell'?`${b} <small>${plural(b,'ход','хода','ходов')}</small>`:b;
 function drawMe(){
