@@ -551,7 +551,7 @@ function drawMe(){
   const table=(s,note)=>{
     $('meNote').textContent=note;
     $('meTab').innerHTML='<tr><th>Игра</th><th>Партий</th><th>Побед</th><th>Рекорд</th><th>Время</th></tr>'+VARIANTS.map(v=>{const r=s[v.k];
-      return`<tr><td>${v.short}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${bestText(v.game,r.best)}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`}).join('');
+      return`<tr><td>${v.short}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${bestText(v.game,r.best)}</td><td>${r.time!=null&&BEST[v.game]!=='level'?fmt(r.time):'—'}</td></tr>`}).join('');
   };
   table(summary(list),SUPA.url?'Загружаю статистику со всех устройств…':'');
   const last=list.slice(-10).reverse();
@@ -589,10 +589,10 @@ async function drawTop(){
     time:(a,b)=>up(a.time)-up(b.time)||b.wins-a.wins}[mode];
   const draw=(rows,note)=>{
     rows=rows.map(r=>({player_id:r.player_id,name:r.name,games:num(r.games)||0,wins:num(r.wins)||0,best:num(mode==='moves'?r.best_moves:r.best_score),time:num(r.best_time)})).sort(cmp);
-    const t=mode==='time';
+    const t=mode==='time',lv=mode==='level';
     $('topNote').textContent=note;
-    $('topTab').innerHTML=`<tr><th>#</th><th class="l">Игрок</th><th>Победы</th>${t?'':`<th>${mode==='moves'?'Ходов':mode==='level'?'Уровень':'Рекорд'}</th>`}<th>Время</th></tr>`+(rows.length?rows.map((r,i)=>
-      `<tr class="${mine.has(r.player_id)?'mine':''}"><td>${i+1}</td><td class="l">${esc(r.name)}</td><td>${mode==='level'?r.wins:r.wins+' из '+r.games}</td>${t?'':`<td>${r.best??'—'}</td>`}<td>${r.time!=null?fmt(r.time):'—'}</td></tr>`).join(''):`<tr><td colspan="${t?4:5}" class="l">Здесь ещё никто не доиграл партию</td></tr>`);
+    $('topTab').innerHTML=`<tr><th>#</th><th class="l">Игрок</th><th>${lv?'Решений':'Победы'}</th>${t?'':`<th>${mode==='moves'?'Ходов':lv?'Уровень':'Рекорд'}</th>`}${lv?'':'<th>Время</th>'}</tr>`+(rows.length?rows.map((r,i)=>
+      `<tr class="${mine.has(r.player_id)?'mine':''}"><td>${i+1}</td><td class="l">${esc(r.name)}</td><td>${mode==='level'?r.wins:r.wins+' из '+r.games}</td>${t?'':`<td>${r.best??'—'}</td>`}${lv?'':`<td>${r.time!=null?fmt(r.time):'—'}</td>`}</tr>`).join(''):`<tr><td colspan="${t||lv?4:5}" class="l">Здесь ещё никто не доиграл партию</td></tr>`);
   };
   if(!SUPA.url||!SUPA.key){draw(local(),'Общая таблица не подключена — показаны игроки этого телефона.');return}
   draw(local(),'Загружаю общую таблицу…');
