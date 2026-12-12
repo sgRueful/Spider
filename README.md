@@ -39,3 +39,8 @@
 | В♦ | Кролик-глашатай | [Alice par John Tenniel 37.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_37.png) |
 | Т♦ | Гусеница | [Alice par John Tenniel 15.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_15.png) |
 | рубашка | Чеширский Кот | [Alice par John Tenniel 31.png](https://commons.wikimedia.org/wiki/File:Alice_par_John_Tenniel_31.png) |
+
+## Картинки разделов
+
+- «Пасьянсы» — Белый Кролик: [White rabbit art color.png](https://commons.wikimedia.org/wiki/File:White_rabbit_art_color.png), раскраска иллюстрации Джона Тенниела, общественное достояние (Wikimedia Commons).
+- «Solo Leveling» — картинка предоставлена владельцем репозитория (фан-арт; фон удалён).
