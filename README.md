@@ -2,7 +2,7 @@
 
 Пасьянсы «Паук» (две колоды, 1, 2 или 4 масти) и FreeCell — PWA: ставится на телефон как приложение и работает без интернета.
 
-Играть: https://sgrueful.github.io/Spider/
+Играть: https://sgrueful.github.io/timekiller/
 
 Установка на Android: открыть ссылку в Chrome → ⋮ → «Установить приложение».
 
