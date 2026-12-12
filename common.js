@@ -174,6 +174,7 @@ spider:{t:'Паук',h:`<p class="lead">Две колоды, 104 карты. Ц�
 <li><b>Сдать</b> — по карте в каждый столбец, всего 5 сдач. Нельзя, пока есть пустой столбец.</li>
 <li>Счёт: в начале 500, каждый ход и отмена −1, собранный ряд +100.</li>
 <li>1, 2 или 4 масти — чем больше мастей, тем труднее.</li>
+<li>Каждая раздача заранее проверена решателем: её <b>точно можно разложить</b>. Номер раздачи — в шапке; сыграть её заново можно через «Новая».</li>
 </ul>`},
 freecell:{t:'FreeCell',h:`<p class="lead">Одна колода, все карты открыты. Цель — переложить все карты в «дом» (справа вверху): по мастям от туза до короля.</p>
 <ul>
@@ -366,6 +367,7 @@ function mountUI(hooks){
     <button id="dX" class="x" aria-label="Закрыть">×</button>
     <h2 id="dT">Новая партия</h2>
     <p id="dP">Выберите игру.</p>
+    <button id="dRe" class="go" hidden>Сыграть эту раздачу заново</button>
     <div class="grp" data-sec="cards"><h4>Паук</h4><div class="lv">
       <button data-g="spider" data-s="1"><b>${icons('0')}</b><span>1 масть</span><small></small></button>
       <button data-g="spider" data-s="2"><b>${icons('01')}</b><span>2 масти</span><small></small></button>
@@ -484,6 +486,7 @@ function openDlg(opts){
   d.hidden=false;d.classList.toggle('win',!!(opts.won||opts.title)&&sec==='cards');
   $('dT').textContent=opts.title||(opts.won?'Победа!':'Новая партия');
   $('dP').textContent=opts.text||'Выберите игру.';
+  const re=$('dRe');re.hidden=!opts.restart;re.textContent=opts.restartText||'Сыграть эту раздачу заново';re.onclick=()=>{closeDlg();opts.restart()};
   document.querySelectorAll('#dlg .grp').forEach(g=>{g.hidden=!!sec&&g.dataset.sec!==sec});
   document.querySelectorAll('#dlg .lv button').forEach(b=>{
     const k=b.dataset.g+':'+b.dataset.s,r=st[k];
