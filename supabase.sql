@@ -1,4 +1,4 @@
--- Таблицы для статистики пасьянсов («Паук» и FreeCell).
+-- Таблицы для статистики игр («Паук», FreeCell, «Сапёр»).
 -- Скрипт можно выполнять повторно: данные он не трогает, только дополняет таблицы.
 -- Вставить целиком в Supabase: SQL Editor → New query → Run.
 -- Игра может только добавлять игроков и партии и читать статистику;
@@ -22,10 +22,11 @@ create table if not exists public.games (
   created_at timestamptz not null default now()
 );
 
--- Какой пасьянс: spider или freecell (у старых записей — spider)
+-- Какая игра: spider, freecell или mines (у старых записей — spider).
+-- У «Сапёра» в suits хранится уровень: 1 — новичок, 2 — любитель, 4 — профи.
 alter table public.games add column if not exists game text not null default 'spider';
 alter table public.games drop constraint if exists games_game_check;
-alter table public.games add constraint games_game_check check (game in ('spider', 'freecell'));
+alter table public.games add constraint games_game_check check (game in ('spider', 'freecell', 'mines'));
 
 create index if not exists games_player_idx on public.games (player_id);
 
@@ -42,7 +43,7 @@ create policy "add players" on public.players for insert to anon with check (tru
 create policy "read games" on public.games for select to anon using (true);
 create policy "add games" on public.games for insert to anon with check (true);
 
--- Сводка для таблицы рекордов: по игроку, пасьянсу и числу мастей.
+-- Сводка для таблицы рекордов: по игроку, игре и уровню (числу мастей).
 drop view if exists public.stats;
 create view public.stats with (security_invoker = on) as
 select

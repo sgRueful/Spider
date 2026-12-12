@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Сапёр</title>
+<meta name="description" content="Сапёр: откройте все клетки и не наткнитесь на мину. Работает без интернета.">
+<meta name="theme-color" content="#26080f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="common.css?v=18">
+<style>
+#field{position:absolute;display:grid;gap:var(--gap);grid-template-columns:repeat(var(--cols),var(--cs));user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.k{width:var(--cs);height:var(--cs);border-radius:calc(var(--cs)*.2);display:grid;place-items:center;font-weight:800;font-size:calc(var(--cs)*.6);line-height:1;cursor:pointer;
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.11));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 2px rgba(0,0,0,.35);transition:background .12s,transform .12s}
+.k.press{transform:scale(.9)}
+.k.op{background:rgba(0,0,0,.24);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);cursor:default}
+.k svg{width:66%;height:66%}
+.k.fl svg{color:var(--acc)}
+.k.mn svg{color:var(--ink)}
+.k.bm{background:#c63c4e}
+.k.wr{background:rgba(0,0,0,.24)}.k.wr svg{opacity:.45}
+.k.hint{box-shadow:0 0 0 3px var(--acc),0 2px 10px rgba(0,0,0,.5);animation:pulse .5s ease-in-out 3 alternate}
+@keyframes pulse{to{transform:scale(.86)}}
+.k.wv{animation:glow .7s ease-out both}
+@keyframes glow{40%{background:var(--accs);box-shadow:0 0 0 2px var(--acc)}}
+.n1{color:#86c8ff}.n2{color:#8fe3a0}.n3{color:#ffad86}.n4{color:#d3a4ff}.n5{color:#ff8a9c}.n6{color:#7fe0d4}.n7{color:#f2df86}.n8{color:#e9e2dc}
+nav.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bFlag svg{width:18px;height:18px;vertical-align:-3px;margin-right:6px;color:var(--acc)}
+#bFlag.on{border-color:var(--acc);background:var(--accs)}
+</style>
+</head>
+<body>
+<header>
+  <button id="bHome" class="home" aria-label="К выбору игры"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+  <button id="bGear" class="home" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+  <button id="bInfo" class="home" aria-label="Правила"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1.2 4.2a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0zM11 11v6h2v-6z"/></svg></button>
+  <h1>Сапёр</h1>
+  <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
+  <span id="lvl"></span>
+  <div class="stats"><span>Мины<b id="left">0</b></span><span>Время<b id="time">0:00</b></span></div>
+</header>
+<main id="board" aria-label="Минное поле"><div id="field"></div></main>
+<nav class="three">
+  <button id="bNew">Новая</button>
+  <button id="bFlag" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#iFlag"/></svg>Флажок</button>
+  <button id="bHint">Подсказка</button>
+</nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="iFlag" viewBox="0 0 24 24"><path fill="currentColor" d="M6 2.5h2v19H6z"/><path fill="currentColor" d="M8 3.5l11 4.5-11 4.5z"/><path fill="currentColor" opacity=".5" d="M3.5 20h7v2h-7z"/></symbol>
+  <symbol id="iMine" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="12" r="6.5"/><path d="M11 1.5h2v5h-2zM11 17.5h2v5h-2zM1.5 11h5v2h-5zM17.5 11h5v2h-5z"/><path d="M4.2 5.6l1.4-1.4 3.5 3.5-1.4 1.4zM14.9 16.3l1.4-1.4 3.5 3.5-1.4 1.4zM4.2 18.4l3.5-3.5 1.4 1.4-3.5 3.5zM14.9 7.7l3.5-3.5 1.4 1.4-3.5 3.5z"/></g><circle cx="9.6" cy="9.6" r="1.8" fill="#fff" opacity=".55"/></symbol>
+</svg>
+<script src="common.js?v=18"></script>
+<script>
+{
+// «Сапёр»: поле w×h, m мин. Клетка: 0 — закрыта, 1 — открыта, 2 — флажок.
+// Мины раскладываются при первом нажатии, так что первая клетка и её соседи всегда пустые.
+// На узком экране широкое поле (30×16) показывается повёрнутым: 16 столбцов, 30 строк.
+const G='mines';
+const board=$('board'),field=$('field');
+const FLAG='<svg aria-hidden="true"><use href="#iFlag"/></svg>',MINE='<svg aria-hidden="true"><use href="#iMine"/></svg>';
+let S=null,cells=[],turned=false,flagMode=false,press=null,hlT=0;
+
+const near=i=>{const x=i%S.w,y=i/S.w|0,a=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if((dx||dy)&&X>=0&&Y>=0&&X<S.w&&Y<S.h)a.push(Y*S.w+X)}return a};
+const count=i=>near(i).filter(j=>S.mine[j]).length;
+const flags=()=>S.st.filter(v=>v===2).length;
+
+function record(won){
+  if(!S||S.rec||!S.moves)return;
+  S.rec=true;
+  recordGame({id:S.gid,player_id:S.pid||P.cur,game:G,suits:S.n,won,score:0,moves:S.moves,seconds:S.time});
+}
+function newGame(n){
+  n=ML[n]?n:S?S.n:1;
+  if(S&&!S.won&&!S.lost)record(false);
+  const {w,h,m}=ML[n];lsSet('mines-level',n);
+  S={game:G,n,w,h,m,st:Array(w*h).fill(0),mine:null,moves:0,time:0,won:false,lost:false,gid:uid(),pid:P.cur};
+  build();after();
+}
+// Мины — куда угодно, кроме первой клетки и её соседей
+function plant(first){
+  const ban=new Set([first,...near(first)]),free=[];
+  for(let i=0;i<S.w*S.h;i++)if(!ban.has(i))free.push(i);
+  S.mine=Array(S.w*S.h).fill(0);
+  shuffle(free).slice(0,S.m).forEach(i=>{S.mine[i]=1});
+}
+
+// ---------- действия ----------
+function open(i){
+  if(S.st[i]!==0)return false;
+  if(!S.mine)plant(i);
+  if(S.mine[i]){lose(i);return true}
+  const q=[i];S.st[i]=1;
+  while(q.length){const j=q.pop();if(count(j))continue;for(const k of near(j))if(S.st[k]===0&&!S.mine[k]){S.st[k]=1;q.push(k)}}
+  return true;
+}
+// Нажатие на цифру: если вокруг стоит столько же флажков, открыть остальных соседей
+function chord(i){
+  const nb=near(i);
+  if(nb.filter(j=>S.st[j]===2).length!==count(i))return false;
+  let any=false;for(const j of nb)if(S.st[j]===0&&!S.lost){open(j);any=true}
+  return any;
+}
+function act(i,alt){
+  if(S.won||S.lost){openDlg({current:G+':'+S.n});return}
+  let done=false;
+  if(S.st[i]===1)done=chord(i);
+  else if(flagMode!==alt){if(!S.mine&&S.st[i]===0){toast('Сначала откройте первую клетку');return}S.st[i]=S.st[i]?0:2;paint(i);stats();save();return}
+  else done=open(i);
+  if(!done)return;
+  S.moves++;
+  if(!S.lost&&S.st.every((v,j)=>v===1||S.mine[j]))win();
+  after();
+}
+function lose(i){
+  S.lost=true;S.boom=i;
+  record(false);
+  // мины проявляются волной от взрыва
+  const x0=i%S.w,y0=i/S.w|0;
+  S.mine.forEach((m,j)=>{if(m&&S.st[j]!==2&&j!==i){const d=Math.hypot(j%S.w-x0,(j/S.w|0)-y0);setTimeout(()=>paint(j,true),120+d*45)}});
+  const gidAt=S.gid,pct=Math.floor(S.st.filter(v=>v===1).length/(S.w*S.h-S.m)*100);
+  setTimeout(()=>{if(S.lost&&S.gid===gidAt)openDlg({title:'Мина!',text:`Открыто ${pct}% поля за ${fmt(S.time)}. Ещё раз?`,current:G+':'+S.n})},1500);
+}
+function win(){
+  S.won=true;
+  S.mine.forEach((m,j)=>{if(m)S.st[j]=2});
+  record(true);
+  const gidAt=S.gid;
+  // открытые клетки вспыхивают волной от центра
+  const cx=(S.w-1)/2,cy=(S.h-1)/2;
+  requestAnimationFrame(()=>cells.forEach((el,j)=>{if(S.st[j]===1){el.style.animationDelay=Math.hypot(j%S.w-cx,(j/S.w|0)-cy)*35+'ms';el.classList.add('wv')}}));
+  setTimeout(()=>{if(S.won&&S.gid===gidAt)openDlg({won:true,text:`${ML[S.n].name}: время ${fmt(S.time)}. Ещё партию?`,current:G+':'+S.n})},1300);
+}
+
+// ---------- подсказка: клетка, которая точно без мины ----------
+// Простые выводы по цифрам: «все мины уже найдены» / «все закрытые — мины», и сравнение соседних цифр.
+// Флажкам игрока не верим — они могут стоять неправильно.
+function deduce(){
+  const N=S.w*S.h,mine=new Set(),safe=new Set(),nums=[];
+  for(let i=0;i<N;i++)if(S.st[i]===1&&count(i))nums.push(i);
+  const info=i=>{const u=[];let r=count(i);for(const j of near(i)){if(S.st[j]===1)continue;if(mine.has(j))r--;else if(!safe.has(j))u.push(j)}return{u,r}};
+  for(let changed=true,guard=0;changed&&guard<50;guard++){
+    changed=false;
+    const inf=nums.map(i=>({i,...info(i)})).filter(o=>o.u.length);
+    for(const o of inf){
+      if(o.r===0)o.u.forEach(j=>{if(!safe.has(j)){safe.add(j);changed=true}});
+      else if(o.r===o.u.length)o.u.forEach(j=>{if(!mine.has(j)){mine.add(j);changed=true}});
+    }
+    if(changed)continue;
+    for(const a of inf)for(const b of inf){
+      if(a===b||a.u.length>=b.u.length||!a.u.every(j=>b.u.includes(j)))continue;
+      const rest=b.u.filter(j=>!a.u.includes(j)),r=b.r-a.r;
+      if(r===0)rest.forEach(j=>{if(!safe.has(j)){safe.add(j);changed=true}});
+      else if(r===rest.length)rest.forEach(j=>{if(!mine.has(j)){mine.add(j);changed=true}});
+    }
+  }
+  return safe;
+}
+function hint(){
+  if(!S||S.won||S.lost)return;
+  if(!S.mine){toast('Нажмите любую клетку — первая всегда без мины');return}
+  const safe=[...deduce()],wrong=safe.find(j=>S.st[j]===2),ok=safe.find(j=>S.st[j]===0);
+  if(wrong!=null){mark(wrong);toast('Здесь флажок лишний: мины нет');return}
+  if(ok==null){toast('Точно вычислить нельзя — придётся рискнуть');return}
+  mark(ok);
+}
+function mark(i){clearHl();cells[i].classList.add('hint');clearTimeout(hlT);hlT=setTimeout(clearHl,1800)}
+function clearHl(){field.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'))}
+
+// ---------- поле ----------
+function build(){
+  field.innerHTML='';cells=[];
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<S.w*S.h;i++){const el=document.createElement('div');el.className='k';el.dataset.i=i;cells.push(el)}
+  layout();
+  // при повороте строки и столбцы меняются местами: клетка (x, y) встаёт в строку x, столбец y
+  const order=turned?cells.map((_,k)=>{const r=k/S.h|0,c=k%S.h;return c*S.w+r}):cells.map((_,k)=>k);
+  order.forEach(i=>frag.appendChild(cells[i]));
+  field.appendChild(frag);
+  cells.forEach((_,i)=>paint(i));
+}
+function layout(){
+  if(!S)return;
+  const W=board.clientWidth-16,H=board.clientHeight-16;
+  const t=S.w!==S.h&&(H>W)!==(S.h>S.w);
+  if(t!==turned&&cells.length&&field.children.length){turned=t;build();return}
+  turned=t;
+  const cols=turned?S.h:S.w,rows=turned?S.w:S.h;
+  const gap=Math.max(2,Math.min(4,Math.round(Math.min(W/cols,H/rows)/14)));
+  const cs=Math.max(14,Math.floor(Math.min((W-gap*(cols-1))/cols,(H-gap*(rows-1))/rows,54)));
+  const fw=cols*cs+(cols-1)*gap,fh=rows*cs+(rows-1)*gap;
+  const st=field.style;
+  st.setProperty('--cs',cs+'px');st.setProperty('--gap',gap+'px');st.setProperty('--cols',cols);
+  st.left=Math.round((board.clientWidth-fw)/2)+'px';st.top=Math.round((board.clientHeight-fh)/2)+'px';
+}
+// reveal — показать мину после проигрыша
+function paint(i,reveal){
+  const el=cells[i],v=S.st[i],lost=S.lost;
+  let cls='k',html='';
+  if(v===1){const c=S.mine&&!S.mine[i]?count(i):0;cls+=' op'+(c?' n'+c:'');html=c?String(c):''}
+  else if(lost&&i===S.boom){cls+=' op bm mn';html=MINE}
+  else if(v===2){cls+=lost&&!S.mine[i]?' wr fl':' fl';html=FLAG}
+  else if(reveal||(lost&&S.mine&&S.mine[i]&&el.classList.contains('mn'))){cls+=' op mn';html=MINE}
+  if(el.className!==cls)el.className=cls;
+  if(el.innerHTML!==html)el.innerHTML=html;
+}
+function stats(){
+  $('lvl').textContent=ML[S.n].name;
+  $('left').textContent=S.m-flags();
+  $('time').textContent=fmt(S.time);
+  $('bHint').disabled=S.won||S.lost;
+  updChip();
+}
+function after(){clearHl();cells.forEach((_,i)=>paint(i));stats();save()}
+function setFlagMode(on){flagMode=on;$('bFlag').classList.toggle('on',on);$('bFlag').setAttribute('aria-pressed',on)}
+
+function save(){if(S)lsSet(saveKey(G),{S})}
+function load(){return lsGet(saveKey(G),null)}
+function valid(s){try{const L=ML[s.n];return s.game===G&&L&&s.w===L.w&&s.h===L.h&&s.st.length===s.w*s.h&&(!s.mine||s.mine.length===s.st.length)}catch(_){return false}}
+function restore(sv){
+  if(sv&&sv.S&&valid(sv.S)&&!sv.S.won&&!sv.S.lost){S=sv.S;if(!S.gid)S.gid=uid();if(!S.pid)S.pid=P.cur;build();after();return true}
+  return false;
+}
+
+// ---------- нажатия: коротко — открыть, долго или правой кнопкой — флажок ----------
+const LONG=380;
+field.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.k');if(!el||!S)return;
+  const i=+el.dataset.i;
+  if(e.button===2){act(i,true);return}
+  if(e.button>0)return;
+  if(press)clearTimeout(press.t);
+  el.classList.add('press');
+  press={i,el,x:e.clientX,y:e.clientY,pid:e.pointerId,long:false,t:setTimeout(()=>{
+    if(!press)return;press.long=true;el.classList.remove('press');
+    if(navigator.vibrate)try{navigator.vibrate(18)}catch(_){}
+    act(i,true);
+  },LONG)};
+});
+const cancel=()=>{if(!press)return;clearTimeout(press.t);press.el.classList.remove('press');press=null};
+field.addEventListener('pointermove',e=>{if(press&&e.pointerId===press.pid&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>12)cancel()});
+field.addEventListener('pointerup',e=>{
+  if(!press||e.pointerId!==press.pid)return;
+  const p=press;cancel();
+  if(!p.long)act(p.i,false);
+});
+field.addEventListener('pointercancel',cancel);
+board.addEventListener('contextmenu',e=>e.preventDefault());
+
+$('bNew').onclick=()=>openDlg({current:G+':'+S.n});
+$('bFlag').onclick=()=>{setFlagMode(!flagMode);toast(flagMode?'Нажатие ставит флажок':'Нажатие открывает клетку')};
+$('bHint').onclick=hint;
+
+addEventListener('keydown',e=>{
+  if(overlayKey(e))return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='KeyH')hint();
+  else if(e.code==='KeyF')$('bFlag').click();
+  else if(e.code==='KeyN')$('bNew').click();
+});
+
+setInterval(()=>{
+  if(S&&S.mine&&!S.won&&!S.lost&&!document.hidden){S.time++;$('time').textContent=fmt(S.time);if(S.time%15===0)save()}
+},1000);
+
+webPattern();
+mountUI({
+  game:G,
+  variant:()=>G+':'+(S?S.n:1),
+  save,
+  reload(){S=null;if(!restore(load()))newGame(1)},
+  newGame,
+  adopt(pid){if(S){S.pid=pid;save();try{localStorage.removeItem(SAVEKEYS.mines)}catch(_){}}stats()}
+});
+const fresh=takeNewHash();
+if(fresh||!restore(load()))newGame(fresh||1);
+new ResizeObserver(layout).observe(board);
+
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

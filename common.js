@@ -1,20 +1,26 @@
-// Общая часть пасьянсов: игроки, статистика, отправка в Supabase, окна и вид карт.
-// Подключается до скрипта страницы: index.html — главный экран, spider.html — «Паук», freecell.html — FreeCell.
+// Общая часть игр: игроки, статистика, отправка в Supabase, окна, настройки и вид карт.
+// Подключается до скрипта страницы: index.html — главный экран, spider.html — «Паук», freecell.html — FreeCell, mines.html — «Сапёр».
 
 // Подключение к Supabase: адрес проекта и публичный ключ (publishable / anon).
 const SUPA={url:'https://wfqnlssvxtpenboyuiqb.supabase.co',key:'sb_publishable_RXr0_ubNcTTry2xy-PUmmQ_72w5QWUe'};
 
-const GAMES={spider:{page:'spider.html',name:'Паук'},freecell:{page:'freecell.html',name:'FreeCell'}};
+// sec — раздел главного экрана: cards — пасьянсы, solo — Solo Leveling
+const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'}};
 const HUB='./';
-const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1'};
+const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1'};
 const PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1',LASTKEY='solitaire-last';
 const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
+// «Сапёр»: уровень хранится в поле suits (1, 2, 4), как число мастей у «Паука»
+const ML={1:{name:'Новичок',w:9,h:9,m:10},2:{name:'Любитель',w:16,h:16,m:40},4:{name:'Профи',w:30,h:16,m:99}};
 const VARIANTS=[
   {k:'spider:4',game:'spider',suits:4,label:'Паук · 4 масти',short:'Паук 4'},
   {k:'spider:2',game:'spider',suits:2,label:'Паук · 2 масти',short:'Паук 2'},
   {k:'spider:1',game:'spider',suits:1,label:'Паук · 1 масть',short:'Паук 1'},
-  {k:'freecell:4',game:'freecell',suits:4,label:'FreeCell',short:'FreeCell'}
+  {k:'freecell:4',game:'freecell',suits:4,label:'FreeCell',short:'FreeCell'},
+  ...[1,2,4].map(n=>({k:'mines:'+n,game:'mines',suits:n,label:'Сапёр · '+ML[n].name,short:'Сапёр · '+ML[n].name.toLowerCase()}))
 ];
+// Чем меряется рекорд: score — больше очков, moves — меньше ходов, time — быстрее
+const BEST={spider:'score',freecell:'moves',mines:'time'};
 const $=id=>document.getElementById(id);
 
 function lsGet(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}}
@@ -124,6 +130,7 @@ function openSet(){
   <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="setT">
     <button id="setX" class="x" aria-label="Закрыть">×</button>
     <h2 id="setT">Настройки</h2>
+    <div id="setCards">
     <h4>Колода</h4>
     <div class="decks" id="setD">${DECKS.map(d=>`<button data-id="${d.id}"><span class="dk" data-deck="${d.id}"></span><span>${d.name}</span></button>`).join('')}</div>
     <h4>Ход по нажатию на карту</h4>
@@ -132,6 +139,7 @@ function openSet(){
     <div class="seg3" id="setA">${AUTOS.map(t=>`<button data-id="${t.id}">${t.name}</button>`).join('')}</div>
     <h4>Рубашка карт</h4>
     <div class="backs" id="setB">${BACKS.map(b=>`<button data-id="${b.id}"><i style="background:${esc(backCss(b))}"></i><span>${b.name}</span></button>`).join('')}</div>
+    </div>
     <h4>Цвет стола</h4>
     <div class="felts" id="setF">${FELTS.map(f=>`<button data-id="${f.id}"><i style="background:radial-gradient(120% 90% at 50% 0%,${f.felt2},${f.felt} 70%)"></i><span>${f.name}</span></button>`).join('')}</div>
     <button id="setOk" class="go">Готово</button>
@@ -150,6 +158,7 @@ function openSet(){
     });
     pick('setD','deck');pick('setB','back');pick('setF','felt');pick('setT','tap');pick('setA','auto');
   }
+  $('setCards').hidden=GAMES[HK&&HK.game]?.sec==='solo';
   markSet();$('set').hidden=false;
 }
 // ---------- правила ----------
@@ -170,17 +179,28 @@ freecell:{t:'FreeCell',h:`<p class="lead">Одна колода, все карт
 <li>Берётся верхняя карта столбца. Группу по порядку можно перенести целиком, если хватает свободных ячеек и пустых столбцов.</li>
 <li>В пустой столбец можно положить любую карту.</li>
 <li><b>Заново</b> — начать эту же раздачу сначала. Почти любая раздача решается.</li>
-</ul>`}};
+</ul>`},
+mines:{t:'Сапёр',h:`<p class="lead">На поле спрятаны мины. Цель — открыть все клетки без мин.</p>
+<ul>
+<li>Цифра в открытой клетке — сколько мин в соседних 8 клетках.</li>
+<li>Пустая клетка значит, что рядом мин нет: соседние клетки откроются сами.</li>
+<li>Клетку, где точно мина, отмечают <b>флажком</b>. Счётчик «Мины» показывает, сколько мин ещё не отмечено.</li>
+<li>Первая открытая клетка всегда без мины.</li>
+<li>Уровни: новичок 9×9 и 10 мин, любитель 16×16 и 40 мин, профи 30×16 и 99 мин. Рекорд — самое быстрое время.</li>
+</ul>`,ctl:`<li><b>Нажатие</b> открывает клетку, <b>долгое нажатие</b> или правая кнопка мыши ставит флажок.</li>
+<li>Кнопка <b>Флажок</b> меняет их местами: нажатие ставит флажок, долгое — открывает.</li>
+<li>Нажатие на цифру, вокруг которой уже стоят все флажки, открывает остальных соседей.</li>
+<li><b>Подсказка</b> показывает клетку, которая точно без мины, если её можно вычислить.</li>`}};
 function openRules(){
   const r=RULES[HK.game];if(!r)return;
   if(!$('rules')){
-    document.body.insertAdjacentHTML('beforeend',`<div id="rules" class="ov" hidden><div class="box wide" role="dialog" aria-modal="true" aria-labelledby="rT"><button id="rX" class="x" aria-label="Закрыть">×</button><h2 id="rT"></h2><div id="rB" class="rules"></div><h4>Управление</h4><ul class="rules"><li>Карты перетаскивают пальцем.</li><li id="rTap"></li><li><b>Подсказка</b> показывает возможный ход, <b>Отменить</b> — шаг назад.</li></ul><button id="rOk" class="go">Понятно</button></div></div>`);
+    document.body.insertAdjacentHTML('beforeend',`<div id="rules" class="ov" hidden><div class="box wide" role="dialog" aria-modal="true" aria-labelledby="rT"><button id="rX" class="x" aria-label="Закрыть">×</button><h2 id="rT"></h2><div id="rB" class="rules"></div><h4>Управление</h4><ul id="rCtl" class="rules"></ul><button id="rOk" class="go">Понятно</button></div></div>`);
     const close=()=>{$('rules').hidden=true};
     $('rX').onclick=close;$('rOk').onclick=close;
     $('rules').addEventListener('click',e=>{if(e.target.id==='rules')close()});
   }
   $('rT').textContent=r.t;$('rB').innerHTML=r.h;
-  $('rTap').innerHTML=LOOK.tap==='off'?'Ход по нажатию выключен — это меняется в настройках (шестерёнка).':`${LOOK.tap==='double'?'Двойное нажатие':'Нажатие'} на карту отправляет её на лучшее место. Это меняется в настройках (шестерёнка).`;
+  $('rCtl').innerHTML=r.ctl||`<li>Карты перетаскивают пальцем.</li><li>${LOOK.tap==='off'?'Ход по нажатию выключен — это меняется в настройках (шестерёнка).':`${LOOK.tap==='double'?'Двойное нажатие':'Нажатие'} на карту отправляет её на лучшее место. Это меняется в настройках (шестерёнка).`}</li><li><b>Подсказка</b> показывает возможный ход, <b>Отменить</b> — шаг назад.</li>`;
   $('rules').hidden=false;
 }
 
@@ -223,17 +243,19 @@ function recordGame(g){
 }
 function games(pid){return lsGet(GKEY,[]).filter(g=>g.player_id===pid)}
 const vkey=g=>(g.game||'spider')+':'+g.suits;
-// Рекорд: в «Пауке» — лучший счёт, во FreeCell — меньше всего ходов
+// Рекорд: в «Пауке» — лучший счёт, во FreeCell — меньше всего ходов, в «Сапёре» — лучшее время
 function summary(list){
   const o={};
   for(const v of VARIANTS){
-    const a=list.filter(g=>vkey(g)===v.k),w=a.filter(g=>g.won);
-    o[v.k]={games:a.length,wins:w.length,
-      best:!w.length?null:v.game==='freecell'?Math.min(...w.map(g=>g.moves)):Math.max(...w.map(g=>g.score)),
-      time:w.length?Math.min(...w.map(g=>g.seconds)):null};
+    const a=list.filter(g=>vkey(g)===v.k),w=a.filter(g=>g.won),b=BEST[v.game];
+    const time=w.length?Math.min(...w.map(g=>g.seconds)):null;
+    o[v.k]={games:a.length,wins:w.length,time,
+      best:!w.length?null:b==='moves'?Math.min(...w.map(g=>g.moves)):b==='time'?time:Math.max(...w.map(g=>g.score))};
   }
   return o;
 }
+// Рекорд строкой: «1104», «87 ходов», «1:23»
+function bestText(game,b){return b==null?'—':BEST[game]==='moves'?`${b} ${plural(b,'ход','хода','ходов')}`:BEST[game]==='time'?fmt(b):String(b)}
 
 // ---------- Supabase ----------
 function queue(t,row){const q=lsGet(QKEY,{players:[],games:[]});q[t].push(row);lsSet(QKEY,q);sync()}
@@ -264,7 +286,8 @@ async function sync(){
       catch(e){
         if(e.status!==400&&e.status!==409)throw e;
         done=[];
-        for(const r of rows){try{await post(t,[r]);done.push(r.id)}catch(e2){if(broken(e2))done.push(r.id);else throw e2}}
+        // Партии «Сапёра» не выбрасываем: пока supabase.sql не обновлён, база их не примет, но они дождутся
+        for(const r of rows){try{await post(t,[r]);done.push(r.id)}catch(e2){if(broken(e2)&&!(r.game==='mines'&&e2.code==='23514'))done.push(r.id);else if(!broken(e2))throw e2}}
       }
       const q=lsGet(QKEY,{players:[],games:[]}),ids=new Set(done);
       q[t]=q[t].filter(r=>!ids.has(r.id));lsSet(QKEY,q);
@@ -287,13 +310,16 @@ function mountUI(hooks){
     <button id="dX" class="x" aria-label="Закрыть">×</button>
     <h2 id="dT">Новая партия</h2>
     <p id="dP">Выберите игру.</p>
-    <div class="grp"><h4>Паук</h4><div class="lv">
+    <div class="grp" data-sec="cards"><h4>Паук</h4><div class="lv">
       <button data-g="spider" data-s="1"><b>${icons('0')}</b><span>1 масть</span><small></small></button>
       <button data-g="spider" data-s="2"><b>${icons('01')}</b><span>2 масти</span><small></small></button>
       <button data-g="spider" data-s="4"><b>${icons('0123')}</b><span>4 масти</span><small></small></button>
     </div></div>
-    <div class="grp"><h4>FreeCell</h4><div class="lv one">
+    <div class="grp" data-sec="cards"><h4>FreeCell</h4><div class="lv one">
       <button data-g="freecell" data-s="4"><b>${icons('0123')}</b><span>Новая раздача</span><small></small></button>
+    </div></div>
+    <div class="grp" data-sec="solo"><h4>Сапёр</h4><div class="lv">
+      ${[1,2,4].map(n=>`<button data-g="mines" data-s="${n}"><b class="sz">${ML[n].w}×${ML[n].h}</b><span>${ML[n].name}</span><small></small></button>`).join('')}
     </div></div>
     <button id="dMenu">На главный экран</button>
   </div>
@@ -386,19 +412,20 @@ function takeNewHash(){
   if(m)history.replaceState(null,'',location.pathname+location.search);
   return m?+m[1]:0;
 }
-function hasSaved(game){const sv=lsGet(saveKey(game),null);return!!(sv&&sv.S&&!sv.S.won&&sv.S.moves>0)}
+function hasSaved(game){const sv=lsGet(saveKey(game),null);return!!(sv&&sv.S&&!sv.S.won&&!sv.S.lost&&sv.S.moves>0)}
 
-// opts: {won, text, current}
+// opts: {won, title, text, current}; с won или title окно встаёт внизу, чтобы было видно поле
+// Показываются игры только того раздела, где мы сейчас
 function openDlg(opts){
-  const st=summary(games(P.cur)),d=$('dlg');
-  d.hidden=false;d.classList.toggle('win',!!opts.won);
-  $('dT').textContent=opts.won?'Победа!':'Новая партия';
-  $('dP').textContent=opts.won?opts.text:'Выберите игру.';
+  const st=summary(games(P.cur)),d=$('dlg'),sec=GAMES[HK.game]?.sec;
+  d.hidden=false;d.classList.toggle('win',!!(opts.won||opts.title));
+  $('dT').textContent=opts.title||(opts.won?'Победа!':'Новая партия');
+  $('dP').textContent=opts.text||'Выберите игру.';
+  document.querySelectorAll('#dlg .grp').forEach(g=>{g.hidden=!!sec&&g.dataset.sec!==sec});
   document.querySelectorAll('#dlg .lv button').forEach(b=>{
     const k=b.dataset.g+':'+b.dataset.s,r=st[k];
     b.classList.toggle('sel',k===opts.current);
-    b.querySelector('small').textContent=!r.wins?'побед пока нет':
-      b.dataset.g==='freecell'?`побед ${r.wins} · рекорд ${r.best} ${plural(r.best,'ход','хода','ходов')}`:`побед ${r.wins} · рекорд ${r.best}`;
+    b.querySelector('small').textContent=r.wins?`побед ${r.wins} · рекорд ${bestText(b.dataset.g,r.best)}`:'побед пока нет';
   });
 }
 function closeDlg(){$('dlg').hidden=true}
@@ -454,37 +481,41 @@ async function drawAll(){
     draw(local(),'Нет связи с сервером — показаны игроки этого телефона.');
   }
 }
-const rec=(v,b)=>b==null?'—':v.game==='freecell'?`${b} <small>${plural(b,'ход','хода','ходов')}</small>`:b;
 function drawMe(){
   const p=curP(),list=games(P.cur),s=summary(list);
   $('meName').textContent=p?p.name:'';
   $('meTab').innerHTML='<tr><th>Игра</th><th>Партий</th><th>Побед</th><th>Рекорд</th><th>Время</th></tr>'+VARIANTS.map(v=>{const r=s[v.k];
-    return`<tr><td>${v.short}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${rec(v,r.best)}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`}).join('');
+    return`<tr><td>${v.short}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${bestText(v.game,r.best)}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`}).join('');
   const last=list.slice(-10).reverse();
   $('meLast').innerHTML=last.length?last.map(g=>{const v=VARIANTS.find(x=>x.k===vkey(g))||VARIANTS[0];
-    return`<li><span>${dt(g.finished_at)} · ${v.label}</span><span>${g.won?(v.game==='freecell'?`победа, ${g.moves} ${plural(g.moves,'ход','хода','ходов')}`:'победа, '+g.score):'не доиграна'} · ${fmt(g.seconds)}</span></li>`}).join(''):'<li><span>Пока нет законченных партий</span></li>';
+    const res=!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
+    return`<li><span>${dt(g.finished_at)} · ${v.label}</span><span>${res} · ${fmt(g.seconds)}</span></li>`}).join(''):'<li><span>Пока нет законченных партий</span></li>';
 }
 async function drawTop(){
-  const k=topK,v=VARIANTS.find(x=>x.k===k),mine=new Set(P.list.map(p=>p.id)),fc=v.game==='freecell';
+  const k=topK,v=VARIANTS.find(x=>x.k===k)||VARIANTS[0],mine=new Set(P.list.map(p=>p.id)),mode=BEST[v.game];
   document.querySelectorAll('#topSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
   const local=()=>{const all=lsGet(GKEY,[]);return P.list.map(p=>{const r=summary(all.filter(g=>g.player_id===p.id))[k];
     return{player_id:p.id,name:p.name,games:r.games,wins:r.wins,best_score:r.best,best_moves:r.best,best_time:r.time}}).filter(r=>r.games)};
-  const num=x=>x==null?null:Number(x);
+  const num=x=>x==null?null:Number(x),up=x=>x??1e9;
+  const cmp={score:(a,b)=>(b.best??-1e9)-(a.best??-1e9)||b.wins-a.wins,
+    moves:(a,b)=>up(a.best)-up(b.best)||up(a.time)-up(b.time),
+    time:(a,b)=>up(a.time)-up(b.time)||b.wins-a.wins}[mode];
   const draw=(rows,note)=>{
-    rows=rows.map(r=>({player_id:r.player_id,name:r.name,games:num(r.games)||0,wins:num(r.wins)||0,best:num(fc?r.best_moves:r.best_score),time:num(r.best_time)}))
-      .sort(fc?(a,b)=>(a.best??1e9)-(b.best??1e9)||(a.time??1e9)-(b.time??1e9):(a,b)=>(b.best??-1e9)-(a.best??-1e9)||b.wins-a.wins);
+    rows=rows.map(r=>({player_id:r.player_id,name:r.name,games:num(r.games)||0,wins:num(r.wins)||0,best:num(mode==='moves'?r.best_moves:r.best_score),time:num(r.best_time)})).sort(cmp);
+    const t=mode==='time';
     $('topNote').textContent=note;
-    $('topTab').innerHTML=`<tr><th>#</th><th class="l">Игрок</th><th>Победы</th><th>${fc?'Ходов':'Рекорд'}</th><th>Время</th></tr>`+(rows.length?rows.map((r,i)=>
-      `<tr class="${mine.has(r.player_id)?'mine':''}"><td>${i+1}</td><td class="l">${esc(r.name)}</td><td>${r.wins} из ${r.games}</td><td>${r.best??'—'}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="l">Здесь ещё никто не доиграл партию</td></tr>');
+    $('topTab').innerHTML=`<tr><th>#</th><th class="l">Игрок</th><th>Победы</th>${t?'':`<th>${mode==='moves'?'Ходов':'Рекорд'}</th>`}<th>Время</th></tr>`+(rows.length?rows.map((r,i)=>
+      `<tr class="${mine.has(r.player_id)?'mine':''}"><td>${i+1}</td><td class="l">${esc(r.name)}</td><td>${r.wins} из ${r.games}</td>${t?'':`<td>${r.best??'—'}</td>`}<td>${r.time!=null?fmt(r.time):'—'}</td></tr>`).join(''):`<tr><td colspan="${t?4:5}" class="l">Здесь ещё никто не доиграл партию</td></tr>`);
   };
   if(!SUPA.url||!SUPA.key){draw(local(),'Общая таблица не подключена — показаны игроки этого телефона.');return}
   draw(local(),'Загружаю общую таблицу…');
   try{
     await sync();
-    const order=fc?'best_moves.asc.nullslast,best_time.asc.nullslast':'best_score.desc.nullslast,wins.desc';
+    const order={score:'best_score.desc.nullslast,wins.desc',moves:'best_moves.asc.nullslast,best_time.asc.nullslast',time:'best_time.asc.nullslast,wins.desc'}[mode];
     const rows=await api(`stats?select=player_id,name,games,wins,best_score,best_moves,best_time&game=eq.${v.game}&suits=eq.${v.suits}&order=${order}&limit=50`);
     if(topK!==k||$('pnl').hidden||tab!=='top')return;
-    const w=pending();
+    const w=pending(),loc=local();
+    if(!rows.length&&loc.length){draw(loc,'В общей таблице этой игры пока пусто — показаны игроки этого телефона.'+(w?` ${w} ${plural(w,'партия ждёт','партии ждут','партий ждут')} отправки.`:''));return}
     draw(rows,'Игроки со всех устройств.'+(w?` Ещё ${w} ${plural(w,'партия','партии','партий')} с этого телефона ждут отправки.`:''));
   }catch(e){
     if(topK!==k||tab!=='top')return;
