@@ -77,14 +77,14 @@ const BACKS=[
   {id:'cat',name:'Чеширский Кот',bg:'linear-gradient(155deg,#c42a40,#6e0d1f)',img:'alice/back.webp',svg:()=>`<defs><pattern id='p' width='16' height='16' x='2' patternUnits='userSpaceOnUse'><path d='M8 5.5c-1-1.6-3.6-1.2-3.6.9 0 1.6 1.8 2.8 3.6 4.3 1.8-1.5 3.6-2.7 3.6-4.3 0-2.1-2.6-2.5-3.6-.9z' fill='${C}' fill-opacity='.16'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><rect x='9' y='9' width='82' height='122' rx='5' fill='none' stroke='${C}' stroke-opacity='.55' stroke-width='1'/><ellipse cx='50' cy='70' rx='33' ry='30' fill='#8a1529' stroke='${C}' stroke-opacity='.7' stroke-width='1.2'/>`},
   {id:'dots',name:'Горошек',bg:'linear-gradient(155deg,#474a54,#1c1e24)',svg:()=>`<defs><pattern id='p' width='10' height='10' patternUnits='userSpaceOnUse'><circle cx='5' cy='5' r='1.6' fill='${C}' fill-opacity='.32'/><circle cx='0' cy='0' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='10' cy='0' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='0' cy='10' r='.8' fill='${C}' fill-opacity='.2'/><circle cx='10' cy='10' r='.8' fill='${C}' fill-opacity='.2'/></pattern></defs><rect width='100' height='140' fill='url(#p)'/><rect x='30' y='46' width='40' height='48' rx='6' fill='none' stroke='#43d9c6' stroke-opacity='.75' stroke-width='1.4'/><rect x='36' y='52' width='28' height='36' rx='3' fill='none' stroke='${C}' stroke-opacity='.45' stroke-width='.8'/>`}
 ];
-// felt — середина стола, felt2 — подсветка сверху, bar — шапка и низ, box — окна, mute — второстепенный текст
+// felt — середина стола, felt2 — подсветка сверху, bar — шапка и низ (и надписи на кнопках цвета акцента), box — окна, mute — второстепенный текст, acc — акцент в тон столу
 const FELTS=[
-  {id:'wine',name:'Вишнёвый',felt:'#4a1322',felt2:'#6e2236',bar:'#26080f',box:'#2a0a14',mute:'#dcbcc4'},
-  {id:'green',name:'Зелёное сукно',felt:'#0f4a2c',felt2:'#1c6c41',bar:'#062014',box:'#0b2a1b',mute:'#bfd8c8'},
-  {id:'blue',name:'Синий',felt:'#14315b',felt2:'#234b80',bar:'#081629',box:'#0d1d36',mute:'#c2cee0'},
-  {id:'graphite',name:'Графит',felt:'#2b2e34',felt2:'#42464e',bar:'#141518',box:'#1d1f23',mute:'#c9ccd2'},
-  {id:'walnut',name:'Орех',felt:'#4a2f1c',felt2:'#6c462a',bar:'#22150c',box:'#2b1b10',mute:'#ddc9b7'},
-  {id:'plum',name:'Слива',felt:'#3a1846',felt2:'#58296b',bar:'#1b0a21',box:'#25102d',mute:'#d6c2de'}
+  {id:'wine',acc:'#ff8fa6',name:'Вишнёвый',felt:'#4a1322',felt2:'#6e2236',bar:'#26080f',box:'#2a0a14',mute:'#dcbcc4'},
+  {id:'green',acc:'#7fe3a4',name:'Зелёное сукно',felt:'#0f4a2c',felt2:'#1c6c41',bar:'#062014',box:'#0b2a1b',mute:'#bfd8c8'},
+  {id:'blue',acc:'#7cc6ff',name:'Синий',felt:'#14315b',felt2:'#234b80',bar:'#081629',box:'#0d1d36',mute:'#c2cee0'},
+  {id:'graphite',acc:'#c7d0dc',name:'Графит',felt:'#2b2e34',felt2:'#42464e',bar:'#141518',box:'#1d1f23',mute:'#c9ccd2'},
+  {id:'walnut',acc:'#f0b35c',name:'Орех',felt:'#4a2f1c',felt2:'#6c462a',bar:'#22150c',box:'#2b1b10',mute:'#ddc9b7'},
+  {id:'plum',acc:'#cfa6ff',name:'Слива',felt:'#3a1846',felt2:'#58296b',bar:'#1b0a21',box:'#25102d',mute:'#d6c2de'}
 ];
 const DECKS=[{id:'classic',name:'Классическая'},{id:'alice',name:'Алиса'}];
 let LOOK=Object.assign({back:'web',felt:'wine',deck:'classic',tap:'single',auto:'always'},lsGet(SETKEY,{}));
@@ -111,7 +111,8 @@ const backCss=b=>(b.img?`url(${b.img}) center/66% auto no-repeat,`:'')+`${svgUrl
 function applyLook(){
   const r=document.documentElement.style,b=backOf(LOOK.back),f=feltOf(LOOK.felt);
   r.setProperty('--back',backCss(b));
-  for(const k of ['felt','felt2','bar','box','mute'])r.setProperty('--'+k,f[k]);
+  for(const k of ['felt','felt2','bar','box','mute','acc'])r.setProperty('--'+k,f[k]);
+  const n=parseInt(f.acc.slice(1),16);r.setProperty('--accs',`rgba(${n>>16},${n>>8&255},${n&255},.14)`);
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=f.bar;
 }
 const webPattern=applyLook; // старое имя: страницы вызывают его при загрузке
