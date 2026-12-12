@@ -133,7 +133,7 @@ function openSet(){
     <div class="backs" id="setB">${BACKS.map(b=>`<button data-id="${b.id}"><i style="background:${esc(backCss(b))}"></i><span>${b.name}</span></button>`).join('')}</div>
     <h4>Цвет стола</h4>
     <div class="felts" id="setF">${FELTS.map(f=>`<button data-id="${f.id}"><i style="background:radial-gradient(120% 90% at 50% 0%,${f.felt2},${f.felt} 70%)"></i><span>${f.name}</span></button>`).join('')}</div>
-    <button id="setOk" class="ghost">Готово</button>
+    <button id="setOk" class="go">Готово</button>
   </div>
 </div>`);
     const close=()=>{$('set').hidden=true};
@@ -173,7 +173,7 @@ freecell:{t:'FreeCell',h:`<p class="lead">Одна колода, все карт
 function openRules(){
   const r=RULES[HK.game];if(!r)return;
   if(!$('rules')){
-    document.body.insertAdjacentHTML('beforeend',`<div id="rules" class="ov" hidden><div class="box wide" role="dialog" aria-modal="true" aria-labelledby="rT"><button id="rX" class="x" aria-label="Закрыть">×</button><h2 id="rT"></h2><div id="rB" class="rules"></div><h4>Управление</h4><ul class="rules"><li>Карты перетаскивают пальцем.</li><li id="rTap"></li><li><b>Подсказка</b> показывает возможный ход, <b>Отменить</b> — шаг назад.</li></ul><button id="rOk" class="ghost">Понятно</button></div></div>`);
+    document.body.insertAdjacentHTML('beforeend',`<div id="rules" class="ov" hidden><div class="box wide" role="dialog" aria-modal="true" aria-labelledby="rT"><button id="rX" class="x" aria-label="Закрыть">×</button><h2 id="rT"></h2><div id="rB" class="rules"></div><h4>Управление</h4><ul class="rules"><li>Карты перетаскивают пальцем.</li><li id="rTap"></li><li><b>Подсказка</b> показывает возможный ход, <b>Отменить</b> — шаг назад.</li></ul><button id="rOk" class="go">Понятно</button></div></div>`);
     const close=()=>{$('rules').hidden=true};
     $('rX').onclick=close;$('rOk').onclick=close;
     $('rules').addEventListener('click',e=>{if(e.target.id==='rules')close()});
