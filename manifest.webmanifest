@@ -1,7 +1,7 @@
 {
-  "name": "Пасьянсы",
-  "short_name": "Пасьянсы",
-  "description": "Пасьянсы «Паук» (одна, две или четыре масти) и FreeCell. Работают без интернета.",
+  "name": "Family Game Center",
+  "short_name": "Game Center",
+  "description": "Семейные игры: пасьянсы «Паук» и FreeCell. Работает без интернета.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",

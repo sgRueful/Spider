@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Пасьянсы</title>
-<meta name="description" content="Пасьянсы «Паук» (одна, две или четыре масти) и FreeCell. Работают без интернета.">
+<title>Family Game Center</title>
+<meta name="description" content="Family Game Center: семейные игры. Пасьянсы «Паук» и FreeCell. Работает без интернета.">
 <meta name="theme-color" content="#26080f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,12 +12,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=15">
+<link rel="stylesheet" href="common.css?v=16">
 <style>
 body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar))}
 .hub header{background:none}
 .hub h1{display:block;font-size:clamp(28px,6vw,40px);margin-right:auto}
 .wrap{width:100%;max-width:1000px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.sec{margin:6px 2px 12px;font-size:22px;font-weight:600;color:var(--mute);letter-spacing:.01em}
 .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
 .tile{background:rgba(20,3,9,.42);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .art{position:relative;height:150px;--cw:66px;--ch:92px;margin:-4px 0 4px;border-radius:14px;background:radial-gradient(90% 120% at 50% 100%,rgba(255,255,255,.07),transparent 70%)}
@@ -36,10 +37,11 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 </head>
 <body class="hub">
 <header>
-  <h1>Пасьянсы</h1>
+  <h1>Family Game Center</h1>
   <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
 </header>
 <div class="wrap">
+  <h2 class="sec">Пасьянсы</h2>
   <section class="games">
     <article class="tile">
       <div class="art" id="aSp"></div>
@@ -70,7 +72,7 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=15"></script>
+<script src="common.js?v=16"></script>
 <script>
 {
 // Картинки на плитках — настоящие карты из игры
