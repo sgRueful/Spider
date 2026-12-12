@@ -1,0 +1,54 @@
+-- Таблицы для статистики «Паука».
+-- Вставить целиком в Supabase: SQL Editor → New query → Run.
+-- Игра может только добавлять игроков и партии и читать статистику;
+-- изменить или удалить чужие записи через публичный ключ нельзя.
+
+create table if not exists public.players (
+  id uuid primary key,
+  name text not null check (char_length(name) between 1 and 30),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.games (
+  id uuid primary key,
+  player_id uuid not null references public.players(id),
+  suits smallint not null check (suits in (1, 2, 4)),
+  won boolean not null,
+  score integer not null check (score between -100000 and 100000),
+  moves integer not null check (moves between 0 and 100000),
+  seconds integer not null check (seconds between 0 and 10000000),
+  finished_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists games_player_idx on public.games (player_id);
+
+alter table public.players enable row level security;
+alter table public.games enable row level security;
+
+drop policy if exists "read players" on public.players;
+drop policy if exists "add players" on public.players;
+drop policy if exists "read games" on public.games;
+drop policy if exists "add games" on public.games;
+
+create policy "read players" on public.players for select to anon using (true);
+create policy "add players" on public.players for insert to anon with check (true);
+create policy "read games" on public.games for select to anon using (true);
+create policy "add games" on public.games for insert to anon with check (true);
+
+-- Сводка для таблицы рекордов: по игроку и числу мастей.
+create or replace view public.stats with (security_invoker = on) as
+select
+  p.id as player_id,
+  p.name,
+  g.suits,
+  count(*) as games,
+  count(*) filter (where g.won) as wins,
+  max(g.score) filter (where g.won) as best_score,
+  min(g.seconds) filter (where g.won) as best_time
+from public.games g
+join public.players p on p.id = g.player_id
+group by p.id, p.name, g.suits;
+
+grant select, insert on public.players, public.games to anon;
+grant select on public.stats to anon;

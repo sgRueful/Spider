@@ -64,14 +64,44 @@ main.nt .cd{transition:none!important}
 .lv small{font-size:12px;color:var(--mute);line-height:1.2}
 .lv .sel{border-color:var(--acc);background:rgba(67,217,198,.1)}
 #dClose{width:100%}
+.chip{min-height:36px;padding:0 12px;border-radius:99px;font-size:14px;font-weight:600;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:600px){h1{display:none}header{gap:6px 8px}.chip{max-width:30vw;padding:0 10px}#lvl{padding:2px 7px}.stats{gap:9px;font-size:13px}.stats b{margin-left:3px}}
+@media(max-width:430px){.stats .mv{display:none}nav button{font-size:14px;padding:0 4px;white-space:nowrap}}
+@media(max-width:370px){#lvl{display:none}}
+input{font:inherit;font-size:16px;min-height:46px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:var(--ink);user-select:text;-webkit-user-select:text;width:100%}
+input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.box.wide{max-width:560px;max-height:calc(100% - 24px);overflow:auto}
+.tabs,.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-bottom:14px}
+.tabs .on,.seg .on{border-color:var(--acc);background:rgba(67,217,198,.14)}
+.pl{display:grid;gap:6px;margin-bottom:12px}
+.pl button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pl .on{border-color:var(--acc)}
+.pl small,td small{color:var(--mute);font-size:13px}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--mute);font-size:13px;text-align:right;padding:6px 4px}
+td{padding:8px 4px;border-top:1px solid rgba(255,255,255,.08);text-align:right}
+th:first-child,td:first-child,.l{text-align:left}
+tr.mine td{color:var(--acc)}
+.box h3{margin:0 0 8px;font-size:20px}
+.box h4{margin:18px 0 6px;font-size:15px;color:var(--mute);font-weight:500}
+.last{list-style:none;margin:0 0 14px;padding:0;font-size:15px}
+.last li{padding:7px 0;border-top:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;gap:10px}
+.last li span:last-child{color:var(--mute);text-align:right}
+.box p.note{font-size:13px;margin:0 0 8px}
+.scroll{overflow-x:auto}
+#pClose{width:100%;margin-top:6px}
+#helloF{display:grid;gap:12px}
+#helloF p{margin:0}
 @media(prefers-reduced-motion:reduce){.cd,#toast{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <h1>Паук</h1>
+  <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
   <span id="lvl">4 масти</span>
-  <div class="stats"><span>Счёт<b id="score">500</b></span><span>Ходы<b id="moves">0</b></span><span>Время<b id="time">0:00</b></span></div>
+  <div class="stats"><span>Счёт<b id="score">500</b></span><span class="mv">Ходы<b id="moves">0</b></span><span>Время<b id="time">0:00</b></span></div>
 </header>
 <main id="board" aria-label="Игровой стол"></main>
 <nav>
@@ -93,8 +123,40 @@ main.nt .cd{transition:none!important}
     <button id="dClose">Продолжить текущую</button>
   </div>
 </div>
+<div id="pnl" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-label="Игроки и статистика">
+    <div class="tabs"><button data-t="pl">Игроки</button><button data-t="me">Статистика</button><button data-t="top">Рекорды</button></div>
+    <section id="tpl">
+      <div id="plList" class="pl"></div>
+      <form id="plAdd" class="add"><input id="plName" maxlength="30" placeholder="Имя нового игрока" autocomplete="off" aria-label="Имя нового игрока"><button>Добавить</button></form>
+    </section>
+    <section id="tme" hidden>
+      <h3 id="meName"></h3>
+      <div class="scroll"><table id="meTab"></table></div>
+      <h4>Последние партии</h4>
+      <ol id="meLast" class="last"></ol>
+    </section>
+    <section id="ttop" hidden>
+      <div class="seg" id="topSeg"><button data-s="4">4 масти</button><button data-s="2">2 масти</button><button data-s="1">1 масть</button></div>
+      <p id="topNote" class="note"></p>
+      <div class="scroll"><table id="topTab"></table></div>
+    </section>
+    <button id="pClose">Закрыть</button>
+  </div>
+</div>
+<div id="hello" class="ov" hidden>
+  <form id="helloF" class="box" role="dialog" aria-modal="true" aria-labelledby="hT">
+    <h2 id="hT">Кто играет?</h2>
+    <p>Имя нужно для статистики и общей таблицы рекордов. Других игроков можно добавить потом, нажав на имя вверху.</p>
+    <input id="helloName" maxlength="30" placeholder="Имя" autocomplete="off" aria-label="Имя игрока">
+    <button id="bHello">Играть</button>
+  </form>
+</div>
 <script>
 {
+// Подключение к Supabase: адрес проекта и публичный ключ (publishable / anon).
+// Пока пусто — статистика копится на телефоне и отправится, когда ключ появится.
+const SUPA={url:'',key:''};
 const SP=['M50 4C36 28 6 40 6 64c0 15 11 25 24 25 8 0 14-4 17-9-1 9-5 15-12 18h30c-7-3-11-9-12-18 3 5 9 9 17 9 13 0 24-10 24-25C94 40 64 28 50 4z',
 'M50 94C21 70 4 54 4 32 4 17 15 6 29 6c9 0 17 5 21 13 4-8 12-13 21-13 14 0 25 11 25 26 0 22-17 38-46 62z',
 'M50 5a21 21 0 0 0-18 32A21 21 0 1 0 45 71c-1 10-5 16-13 21h36c-8-5-12-11-13-21a21 21 0 1 0 13-34A21 21 0 0 0 50 5z',
@@ -103,7 +165,15 @@ const SU=SP.map(d=>`<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="cu
 document.querySelectorAll('.lv b').forEach(b=>{b.innerHTML=b.dataset.g.split('').map(i=>`<i class="${i%2?'rd':''}">${SU[i]}</i>`).join('')});
 const RK=['','Т','2','3','4','5','6','7','8','9','10','В','Д','К'];
 const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
-const KEY='spider-save-v1',SKEY='spider-stats-v1';
+const KEY='spider-save-v1',PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1';
+function lsGet(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}
+function uid(){if(crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return`${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function plural(n,a,b,c){const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
+let P=lsGet(PKEY,{list:[],cur:null});
+if(!Array.isArray(P.list))P={list:[],cur:null};
+function curP(){return P.list.find(p=>p.id===P.cur)}
 const $=id=>document.getElementById(id);
 const board=$('board');
 const els=new Map(),slots={cols:[],stk:null,dn:null};
@@ -127,9 +197,10 @@ function deck(n){
 }
 
 function newGame(n){
+  if(S&&!S.won)recordGame(false);
   const d=deck(n),cols=[];
   for(let c=0;c<10;c++){const col=d.splice(0,c<4?6:5);col[col.length-1].up=true;cols.push(col)}
-  S={n,cols,stock:d,done:[],moves:0,score:500,time:0,won:false};
+  S={n,cols,stock:d,done:[],moves:0,score:500,time:0,won:false,gid:uid(),pid:P.cur};
   undo=[];
   build(true);
   after();
@@ -324,6 +395,7 @@ function fmt(s){const h=s/3600|0,m=(s/60|0)%60,x=String(s%60).padStart(2,'0');re
 function stats(){
   $('score').textContent=S.score;$('moves').textContent=S.moves;$('time').textContent=fmt(S.time);
   $('lvl').textContent=LV[S.n];
+  const cp=curP();$('bPl').textContent=cp?cp.name:'Игрок';
   const d=Math.ceil(S.stock.length/10);
   $('bDeal').textContent=d?`Сдать · ${d}`:'Сдать';
   $('bDeal').disabled=!d||S.won;
@@ -331,25 +403,141 @@ function stats(){
 }
 function after(){hintList=null;clearHl();render();stats();save()}
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify({S,undo:undo.slice(-80)}))}catch(_){}}
-function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(_){return null}}
-function getStats(){try{return JSON.parse(localStorage.getItem(SKEY)||'{}')||{}}catch(_){return{}}}
+function saveKey(){return P.cur?KEY+':'+P.cur:KEY}
+function save(){try{localStorage.setItem(saveKey(),JSON.stringify({S,undo:undo.slice(-80)}))}catch(_){}}
+function load(){try{return JSON.parse(localStorage.getItem(saveKey())||'null')}catch(_){return null}}
+
+// ---------- игроки и статистика ----------
+function addPlayer(name){
+  name=name.trim().replace(/\s+/g,' ').slice(0,30);
+  if(!name){toast('Введите имя');return null}
+  if(P.list.some(p=>p.name.toLowerCase()===name.toLowerCase())){toast('Такой игрок уже есть');return null}
+  const p={id:uid(),name};P.list.push(p);lsSet(PKEY,P);
+  queue('players',{id:p.id,name:p.name});
+  return p;
+}
+function restore(sv){
+  if(sv&&valid(sv.S)&&!sv.S.won){S=sv.S;if(!S.gid)S.gid=uid();if(!S.pid)S.pid=P.cur;undo=Array.isArray(sv.undo)?sv.undo:[];build(false);after();return true}
+  return false;
+}
+function switchPlayer(id){
+  if(S)save();
+  P.cur=id;lsSet(PKEY,P);
+  $('dlg').hidden=true;
+  S=null;undo=[];
+  if(!restore(load()))newGame(4);
+}
+function recordGame(won){
+  const pid=S&&(S.pid||P.cur);
+  if(!S||S.rec||!S.moves||!pid)return;
+  S.rec=true;
+  const g={id:S.gid||uid(),player_id:pid,suits:S.n,won,score:S.score,moves:S.moves,seconds:S.time,finished_at:new Date().toISOString()};
+  const all=lsGet(GKEY,[]);all.push(g);if(all.length>3000)all.splice(0,all.length-3000);lsSet(GKEY,all);
+  queue('games',g);
+}
+function games(pid){return lsGet(GKEY,[]).filter(g=>g.player_id===pid)}
+function summary(list){
+  const o={};
+  for(const n of [4,2,1]){const a=list.filter(g=>g.suits===n),w=a.filter(g=>g.won);
+    o[n]={games:a.length,wins:w.length,best:w.length?Math.max(...w.map(g=>g.score)):null,time:w.length?Math.min(...w.map(g=>g.seconds)):null}}
+  return o;
+}
+
+// ---------- онлайн (Supabase) ----------
+function queue(t,row){const q=lsGet(QKEY,{players:[],games:[]});q[t].push(row);lsSet(QKEY,q);sync()}
+function pending(){return lsGet(QKEY,{players:[],games:[]}).games.length}
+function api(path,opt){
+  opt=opt||{};
+  const h=Object.assign({apikey:SUPA.key},opt.headers||{});
+  if(SUPA.key.startsWith('eyJ'))h.Authorization='Bearer '+SUPA.key;
+  return fetch(SUPA.url.replace(/\/+$/,'')+'/rest/v1/'+path,Object.assign({},opt,{headers:h})).then(r=>{
+    if(!r.ok){const e=new Error('HTTP '+r.status);e.status=r.status;throw e}
+    return opt.method==='POST'?null:r.json();
+  });
+}
+const post=(t,rows)=>api(t+'?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});
+const bad=e=>[400,409,422].includes(e.status);
+let syncing=false;
+async function sync(){
+  if(!SUPA.url||!SUPA.key||syncing)return;
+  syncing=true;
+  try{
+    for(const t of ['players','games']){
+      const rows=lsGet(QKEY,{players:[],games:[]})[t];
+      if(!rows.length)continue;
+      let done=rows.map(r=>r.id);
+      try{await post(t,rows)}
+      catch(e){
+        if(!bad(e))throw e;
+        done=[];
+        for(const r of rows){try{await post(t,[r]);done.push(r.id)}catch(e2){if(bad(e2))done.push(r.id);else throw e2}}
+      }
+      const q=lsGet(QKEY,{players:[],games:[]}),ids=new Set(done);
+      q[t]=q[t].filter(r=>!ids.has(r.id));lsSet(QKEY,q);
+    }
+  }catch(_){}
+  syncing=false;
+}
+
+// ---------- панель игроков и статистики ----------
+let tab='pl',topN=4;
+function openPnl(t){tab=t||tab;topN=S?S.n:4;$('pnl').hidden=false;drawPnl()}
+function closePnl(){$('pnl').hidden=true}
+function drawPnl(){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  ['pl','me','top'].forEach(t=>{$('t'+t).hidden=t!==tab});
+  if(tab==='pl')drawPlayers();else if(tab==='me')drawMe();else drawTop();
+}
+function drawPlayers(){
+  const all=lsGet(GKEY,[]);
+  $('plList').innerHTML=P.list.map(p=>{const n=all.filter(g=>g.player_id===p.id).length;
+    return`<button data-id="${esc(p.id)}" class="${p.id===P.cur?'on':''}"><span>${esc(p.name)}</span><small>${p.id===P.cur?'играет · ':''}${n} ${plural(n,'партия','партии','партий')}</small></button>`}).join('');
+}
+function dt(v){const d=new Date(v);return d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+function drawMe(){
+  const p=curP(),list=games(P.cur),s=summary(list);
+  $('meName').textContent=p?p.name:'';
+  $('meTab').innerHTML='<tr><th>Масти</th><th>Партий</th><th>Побед</th><th>Рекорд</th><th>Время</th></tr>'+[4,2,1].map(n=>{const r=s[n];
+    return`<tr><td>${LV[n]}</td><td>${r.games}</td><td>${r.wins}${r.games?` <small>${Math.round(r.wins/r.games*100)}%</small>`:''}</td><td>${r.best??'—'}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`}).join('');
+  const last=list.slice(-10).reverse();
+  $('meLast').innerHTML=last.length?last.map(g=>`<li><span>${dt(g.finished_at)} · ${LV[g.suits]}</span><span>${g.won?'победа, '+g.score:'не доиграна'} · ${fmt(g.seconds)}</span></li>`).join(''):'<li><span>Пока нет законченных партий</span></li>';
+}
+async function drawTop(){
+  const n=topN,mine=new Set(P.list.map(p=>p.id));
+  document.querySelectorAll('#topSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.s===n));
+  const local=()=>{const all=lsGet(GKEY,[]);return P.list.map(p=>{const r=summary(all.filter(g=>g.player_id===p.id))[n];return{player_id:p.id,name:p.name,games:r.games,wins:r.wins,best_score:r.best,best_time:r.time}}).filter(r=>r.games)};
+  const num=v=>v==null?null:Number(v);
+  const draw=(rows,note)=>{
+    rows=rows.map(r=>({player_id:r.player_id,name:r.name,games:num(r.games)||0,wins:num(r.wins)||0,best:num(r.best_score),time:num(r.best_time)}))
+      .sort((a,b)=>(b.best??-1e9)-(a.best??-1e9)||b.wins-a.wins);
+    $('topNote').textContent=note;
+    $('topTab').innerHTML='<tr><th>#</th><th class="l">Игрок</th><th>Победы</th><th>Рекорд</th><th>Время</th></tr>'+(rows.length?rows.map((r,i)=>
+      `<tr class="${mine.has(r.player_id)?'mine':''}"><td>${i+1}</td><td class="l">${esc(r.name)}</td><td>${r.wins} из ${r.games}</td><td>${r.best??'—'}</td><td>${r.time!=null?fmt(r.time):'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="l">На этом уровне ещё никто не доиграл партию</td></tr>');
+  };
+  if(!SUPA.url||!SUPA.key){draw(local(),'Общая таблица пока не подключена — показаны игроки этого телефона.');return}
+  draw(local(),'Загружаю общую таблицу…');
+  try{
+    await sync();
+    const rows=await api(`stats?select=player_id,name,games,wins,best_score,best_time&suits=eq.${n}&order=best_score.desc.nullslast,wins.desc&limit=50`);
+    if(topN!==n||$('pnl').hidden||tab!=='top')return;
+    const w=pending();
+    draw(rows,'Игроки со всех устройств.'+(w?` Ещё ${w} ${plural(w,'партия','партии','партий')} с этого телефона ждут отправки.`:''));
+  }catch(_){if(topN===n&&tab==='top')draw(local(),'Нет связи с сервером — показаны игроки этого телефона.')}
+}
 function valid(s){try{return s&&s.cols.length===10&&[...s.cols.flat(),...s.stock,...s.done.flat()].length===104}catch(_){return false}}
 
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2300)}
 
 function win(){
   S.won=true;
-  const st=getStats(),r=st[S.n]||{w:0,best:0};
-  r.w++;r.best=Math.max(r.best,S.score);st[S.n]=r;
-  try{localStorage.setItem(SKEY,JSON.stringify(st))}catch(_){}
+  recordGame(true);
   save();stats();
   setTimeout(render,450);
   setTimeout(()=>openDlg(true),1500);
 }
 
 function openDlg(won){
-  const st=getStats(),d=$('dlg');
+  const st=summary(games(P.cur)),d=$('dlg');
   d.hidden=false;d.classList.toggle('win',won);
   $('dT').textContent=won?'Победа!':'Новая партия';
   $('dP').textContent=won?`Счёт ${S.score}, ходов ${S.moves}, время ${fmt(S.time)}. Ещё партию?`:'Выберите число мастей.';
@@ -357,7 +545,7 @@ function openDlg(won){
   document.querySelectorAll('.lv button').forEach(b=>{
     const r=st[b.dataset.s];
     b.classList.toggle('sel',S&&+b.dataset.s===S.n);
-    b.querySelector('small').textContent=r?`побед ${r.w} · рекорд ${r.best}`:'побед пока нет';
+    b.querySelector('small').textContent=r.wins?`побед ${r.wins} · рекорд ${r.best}`:'побед пока нет';
   });
 }
 function closeDlg(){$('dlg').hidden=true}
@@ -402,10 +590,35 @@ $('bUndo').onclick=doUndo;
 $('bHint').onclick=hint;
 $('bDeal').onclick=deal;
 $('dClose').onclick=closeDlg;
+$('bPl').onclick=()=>openPnl('pl');
+$('pClose').onclick=closePnl;
+$('pnl').addEventListener('click',e=>{if(e.target.id==='pnl')closePnl()});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;drawPnl()});
+document.querySelectorAll('#topSeg button').forEach(b=>b.onclick=()=>{topN=+b.dataset.s;drawTop()});
+$('plList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.id!==P.cur){switchPlayer(b.dataset.id);toast('Играет '+curP().name)}
+  closePnl();
+});
+$('plAdd').addEventListener('submit',e=>{
+  e.preventDefault();
+  const p=addPlayer($('plName').value);if(!p)return;
+  $('plName').value='';switchPlayer(p.id);closePnl();toast('Играет '+p.name);
+});
+$('helloF').addEventListener('submit',e=>{
+  e.preventDefault();
+  const p=addPlayer($('helloName').value);if(!p)return;
+  P.cur=p.id;lsSet(PKEY,P);
+  if(S){S.pid=p.id;save();try{localStorage.removeItem(KEY)}catch(_){}}
+  $('hello').hidden=true;stats();
+});
 $('dlg').addEventListener('click',e=>{if(e.target.id==='dlg'&&!$('dClose').hidden)closeDlg()});
 document.querySelectorAll('.lv button').forEach(b=>b.onclick=()=>{closeDlg();newGame(+b.dataset.s)});
 
 addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input'))return;
+  if(!$('pnl').hidden){if(e.key==='Escape')closePnl();return}
+  if(!$('hello').hidden)return;
   if(!$('dlg').hidden){if(e.key==='Escape'&&!$('dClose').hidden)closeDlg();return}
   if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();doUndo();return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -423,10 +636,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)save()})
 const ro=new ResizeObserver(()=>{if(drag)return;layout();board.classList.add('nt');render();void board.offsetWidth;board.classList.remove('nt')});
 
 webPattern();initSlots();layout();
+if(P.cur&&!curP())P.cur=P.list.length?P.list[0].id:null;
 const sv=load();
-if(sv&&valid(sv.S)&&!sv.S.won){S=sv.S;undo=Array.isArray(sv.undo)?sv.undo:[];build(false);after()}
-else newGame(sv&&sv.S&&LV[sv.S.n]?sv.S.n:4);
+if(!restore(sv))newGame(sv&&sv.S&&LV[sv.S.n]?sv.S.n:4);
 ro.observe(board);
+if(!P.list.length){$('hello').hidden=false}
+sync();
+addEventListener('online',sync);
+setInterval(sync,60000);
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
