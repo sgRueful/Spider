@@ -32,8 +32,8 @@
 .me u{position:absolute;left:38%;width:24%;top:62%;height:10%;border-bottom:calc(var(--cs)*.035) solid #7a3a34;border-radius:0 0 50% 50%;transition:all .12s}
 .me.L b,.me.L u{translate:-38% 0}.me.R b,.me.R u{translate:38% 0}.me.U b{translate:0 -35%}.me.U u{translate:0 -60%}.me.D b{translate:0 30%}.me.D u{translate:0 25%}
 .me.L .bd{translate:calc(var(--cs)*-.03) 0}.me.R .bd{translate:calc(var(--cs)*.03) 0}.me.U .bd{translate:0 calc(var(--cs)*-.03)}.me.D .bd{translate:0 calc(var(--cs)*.03)}
-.me em{position:absolute;width:30%;height:34%;left:-7%;top:53%;transition:transform .11s ease-out;animation:float 2.8s ease-in-out infinite;--sx:1;z-index:2}
-.me em.r{left:auto;right:-7%;--sx:-1;animation-delay:-1.4s}
+.me em{position:absolute;width:32%;height:41%;left:-9%;top:50%;transition:transform .11s ease-out;animation:float 2.8s ease-in-out infinite;--sx:1;z-index:2}
+.me em.r{left:auto;right:-9%;--sx:-1;animation-delay:-1.4s}
 .me em svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 calc(var(--cs)*.02) calc(var(--cs)*.02) rgba(0,0,0,.35))}
 .me em.l svg{transform:scaleX(-1)}
 /* шаги: руки качаются по очереди */
@@ -203,7 +203,7 @@ const board=$('board'),lvb=$('lvb');
 const D={L:[-1,0],R:[1,0],U:[0,-1],D:[0,1]};
 let L=null,S=null,els={boxes:[],me:null},walk=null,swipe=null;
 // поза кладовщика: толкает ли сейчас, какая нога (перчатка) впереди, когда двигался последний раз
-const GLOVE='<svg viewBox="0 0 40 46"><g stroke="#3a3440" stroke-width="2.4" stroke-linejoin="round" fill="#fff"><path d="M30 17c6-2 10 2 8 7-1 4-5 5-8 4z"/><path d="M8 12H32V37a4 4 0 0 1-8 0V40a4 4 0 0 1-8 0V37a4 4 0 0 1-8 0Z"/><rect x="5" y="1" width="30" height="13" rx="6"/></g><path d="M7 7.5h26" stroke="#cfd4de" stroke-width="2.4"/><path d="M16 31v6M24 31v6" stroke="#3a3440" stroke-width="2" stroke-linecap="round"/><path d="M14 18v7M20 18v7M26 18v7" stroke="#a3a9b5" stroke-width="1.7" stroke-linecap="round"/></svg>';
+const GLOVE='<svg viewBox="0 0 50 64"><g stroke="#16141a" stroke-width="2.4" stroke-linejoin="round" fill="#fff"><rect x="7.5" y="25" width="13" height="31" rx="6.5" transform="rotate(12 14 30)"/><rect x="18.5" y="27" width="13" height="35" rx="6.5"/><rect x="29.5" y="25" width="13" height="31" rx="6.5" transform="rotate(-12 36 30)"/><ellipse cx="42.5" cy="24" rx="6.5" ry="10.5" transform="rotate(-38 42.5 24)"/><path d="M13 9Q5 19 7.5 30Q10 39 25 39Q40 39 42.5 30Q45 19 37 9Z"/><path d="M10.5 1.5Q25 -1.5 39.5 1.5L36.5 11Q25 8.8 13.5 11Z"/></g><path d="M12 6Q25 3.5 38 6" stroke="#16141a" stroke-width="1.6" fill="none"/><path d="M37 15Q41 24 36 32" stroke="#dde0e8" stroke-width="3.2" fill="none" stroke-linecap="round"/><g stroke="#16141a" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M20.5 16Q19.8 21 20.5 26"/><path d="M25 16V26.5"/><path d="M29.5 16Q30.2 21 29.5 26"/></g></svg>';
 const pose={push:false,par:0,wave:false,last:Date.now(),pT:0,bT:0};
 {const st=document.createElement('style');st.textContent=SKART.css;document.head.appendChild(st)}
 
