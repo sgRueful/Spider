@@ -460,11 +460,12 @@ function takeNewHash(){
 }
 function hasSaved(game){const sv=lsGet(saveKey(game),null);return!!(sv&&sv.S&&!sv.S.won&&!sv.S.lost&&sv.S.moves>0)}
 
-// opts: {won, title, text, current}; с won или title окно встаёт внизу, чтобы было видно поле
+// opts: {won, title, text, current}
+// В пасьянсах окно победы встаёт внизу, чтобы был виден крест из карт; в играх с полем — по центру.
 // Показываются игры только того раздела, где мы сейчас
 function openDlg(opts){
   const st=summary(games(P.cur)),d=$('dlg'),sec=GAMES[HK.game]?.sec;
-  d.hidden=false;d.classList.toggle('win',!!(opts.won||opts.title));
+  d.hidden=false;d.classList.toggle('win',!!(opts.won||opts.title)&&sec==='cards');
   $('dT').textContent=opts.title||(opts.won?'Победа!':'Новая партия');
   $('dP').textContent=opts.text||'Выберите игру.';
   document.querySelectorAll('#dlg .grp').forEach(g=>{g.hidden=!!sec&&g.dataset.sec!==sec});
