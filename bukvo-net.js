@@ -19,7 +19,7 @@ const BNET={
   h2h(rows,p){
     const me=BNET.key(p),m=new Map();
     for(const r of rows){
-      const i=r.keys.indexOf(me);if(i<0||!Array.isArray(r.score))continue;
+      const i=r.keys.indexOf(me);if(i<0||!Array.isArray(r.score)||r.end===-3)continue;
       const quit=r.end===-2?r.quit:null;
       r.keys.forEach((k,j)=>{
         if(j===i)return;
@@ -43,7 +43,7 @@ const BNET={
   // У каждого участника свой номер записи (state.rec), так что с двух телефонов одного игрока она не задвоится.
   DONE:'bukvonet-rec-v1',
   record(row){
-    if(!row||!row.over||!row.rec||!row.score)return;
+    if(!row||!row.over||!row.rec||!row.score||row.end===-3)return; // -3 — отменена до первого хода, не считается
     const done=new Set(lsGet(BNET.DONE,[]));let any=false;
     for(const p of P.list){
       const i=row.keys.indexOf(nameKey(p.name)),rid=row.rec[row.keys[i]];
@@ -61,6 +61,24 @@ const BNET={
     if(i===quit)return false;
     const rest=score.filter((_,j)=>j!==i&&j!==quit);
     return!rest.length||score[i]>Math.max(...rest);
+  },
+  // Тот же состав игроков (порядок не важен)
+  same:(a,b)=>a.length===b.length&&a.every(k=>b.includes(k)),
+  // Завершить партию досрочно от имени игрока key — когда вместо неё начинают новую с тем же составом.
+  // Если ходов ещё не было, партия отменяется (end -3) и в статистику не идёт; иначе — как «Завершить
+  // эту партию»: завершившему поражение. Ответ — законченная партия (для записи в статистику).
+  async close(id,key){
+    for(let k=0;k<3;k++){
+      const row=await BNET.get(id);if(!row)return null;
+      const st=row.state;if(row.over||st.over)return null;
+      const i=st.keys.indexOf(key);if(i<0)return null;
+      const moved=(st.mv||[]).some(x=>x>0);
+      Object.assign(st,{over:true,end:moved?-2:-3,quit:i});
+      st.log=(st.log||[]).concat({p:i,text:moved?'завершил(а) партию — начата новая':'отменил(а) партию — начата новая',pts:0});
+      try{await BNET.move(id,row.ver,st);return Object.assign({id,over:true,secs:(Date.now()-(st.t0||Date.now()))/1000},st)}
+      catch(e){if(!BNET.conflict(e))throw e} // соперник как раз сходил — берём партию заново
+    }
+    throw new Error('не удалось завершить партию');
   },
   secs:r=>(Date.parse(r.updated_at)-Date.parse(r.created_at))/1000,
   // Кто ходит: «ваш ход» или имя

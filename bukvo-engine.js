@@ -66,10 +66,13 @@ const tileVal=t=>t.b?0:VAL[t.l];
 
 // ---------- проверка хода игрока ----------
 // board — массив N*N из null или {l,b}; place — [{i,l,b}] новые фишки.
-// free — правила Эрудита: за ход можно выложить несколько слов в разных местах поля,
-// каждая группа новых букв должна касаться букв на поле. Без free — все буквы хода в один ряд.
+// rules — правила партии {free, no2} (или true — то же, что {free:true}):
+//  free — правила Эрудита: за ход можно выложить несколько слов в разных местах поля,
+//         каждая группа новых букв должна касаться букв на поле. Без free — все буквы хода в один ряд;
+//  no2  — слова из двух букв запрещены.
 // Ответ: {ok, err, words:[{w,s}], score, bingo} — words со счётом каждого слова
-function evaluate(board,place,dict,free){
+function evaluate(board,place,dict,rules){
+  const free=rules===true||!!(rules&&rules.free),no2=!!(rules&&rules.no2);
   const {N,BONUS,CENTER}=layout(sizeOf(board));
   if(!place.length)return{ok:false,err:'Выложите буквы на поле'};
   const at=new Map(place.map(p=>[p.i,p]));
@@ -132,14 +135,18 @@ function evaluate(board,place,dict,free){
       res.push({w,s:s*mul,cells});total+=s*mul;
     }
     const bingo=place.length===C;if(bingo)total+=BINGO;
+    const two=no2?res.filter(r=>r.w.length===2):[];
+    if(two.length)return{ok:false,err:'В этой партии слова из 2 букв запрещены: '+two.map(r=>r.w.toUpperCase()).join(', '),words:res,score:total};
     if(bad.length)return{ok:false,err:'Нет в словаре: '+bad.map(w=>w.toUpperCase()).join(', '),bad,words:res,score:total};
     return{ok:true,words:res,score:total,bingo};
   }
 }
 
 // ---------- бот: все возможные ходы (алгоритм с «якорями» и проверкой поперечных слов) ----------
-// rack — массив букв, '*' — звёздочка. Ответ — список ходов {place:[{i,l,b}], score, words}
-function allMoves(board,rack,dict,limit){
+// rack — массив букв, '*' — звёздочка. rules.no2 — без слов из двух букв.
+// Ответ — список ходов {place:[{i,l,b}], score, words}
+function allMoves(board,rack,dict,limit,rules){
+  const no2={no2:!!(rules&&rules.no2)}; // бот кладёт буквы в один ряд — такой ход годится и по правилам Эрудита
   const {N,CENTER}=layout(sizeOf(board));
   const out=[],seen=new Set();
   const empty=board.every(t=>!t);
@@ -169,7 +176,7 @@ function allMoves(board,rack,dict,limit){
       const place=cur.map(t=>({i:pos(t.r,t.c),l:ABC[t.L],b:t.b?1:0}));
       const key=place.map(p=>p.i+p.l+p.b).sort().join();
       if(seen.has(key))return;seen.add(key);
-      const e=evaluate(board,place,dict);
+      const e=evaluate(board,place,dict,no2);
       if(e.ok)out.push({place,score:e.score,words:e.words});
     };
     const tryLetter=(r,c,L,next)=>{ // поставить букву L из руки (обычную или звёздочку)
@@ -218,10 +225,10 @@ function allMoves(board,rack,dict,limit){
   return out;
 }
 
-// level: 1 — новичок, 2 — знаток, 4 — мастер. rnd — генератор случайных чисел.
-function botMove(board,rack,dict,level,rnd){
+// level: 1 — новичок, 2 — знаток, 4 — мастер. rnd — генератор случайных чисел. rules — как у allMoves.
+function botMove(board,rack,dict,level,rnd,rules){
   rnd=rnd||Math.random;
-  let moves=allMoves(board,rack,dict,level===4?200000:60000);
+  let moves=allMoves(board,rack,dict,level===4?200000:60000,rules);
   if(!moves.length)return null;
   moves.sort((a,b)=>b.score-a.score);
   const best=moves[0].score;

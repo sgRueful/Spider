@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=28">
+<link rel="stylesheet" href="common.css?v=29">
 <style>
 body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar)) no-repeat var(--bar)} /* градиент на первый экран, дальше ровный тёмный — без стыка при прокрутке */
 .hub header{background:none;width:100%;max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
@@ -43,10 +43,6 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 .nets button small{color:var(--mute);font-size:13px;white-space:nowrap}
 .nets button.my{border-color:var(--acc);background:var(--accs)}
 .nets button.my small{color:var(--ink)}
-.szs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.szs button{min-height:36px;font-size:14px;padding:0 4px}
-.szs button.on{border-color:var(--acc);background:var(--accs);box-shadow:0 0 0 1px var(--acc)}
-#bkVs{min-height:44px;font-size:14px;color:var(--mute)}#bkVs b{color:var(--ink)}
 .bw i.t{background:linear-gradient(180deg,#fbf0d6,#ead3a6);color:#3b2412;box-shadow:inset 0 -2px 0 rgba(120,80,30,.35),0 1px 2px rgba(0,0,0,.45)}
 .mf .n1{color:#86c8ff}.mf .n2{color:#8fe3a0}.mf .n3{color:#ffad86}
 .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
@@ -130,12 +126,8 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
       <p class="st" id="sBk"></p>
       <div class="acts">
         <div class="nets" id="bkNets"></div>
-        <button id="bkVs" hidden></button>
-        <button id="nBkF">Новая партия с друзьями</button>
         <button class="go" id="cBk" hidden>Продолжить</button>
-        <p class="cap">Новая партия с ботом · поле</p>
-        <div class="szs" id="szBk"></div>
-        <div class="lvls" id="nBk"><button data-s="1">Новичок</button><button data-s="2">Знаток</button><button data-s="4">Мастер</button></div>
+        <button id="nBk">Новая партия</button>
       </div>
     </article>
   </section>
@@ -146,8 +138,8 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=28"></script>
-<script src="bukvo-net.js?v=3"></script>
+<script src="common.js?v=29"></script>
+<script src="bukvo-net.js?v=4"></script>
 <script>
 {
 // Картинки на плитках — настоящие карты из игры
@@ -180,7 +172,7 @@ $('aBk').innerHTML=[...BW].map(ch=>ch==='.'?'<i></i>':'abcd'.includes(ch)?`<i cl
 const bkLevel=()=>BK[lsGet('bukvograd-level',2)]?lsGet('bukvograd-level',2):2;
 function skDone(set){return Object.keys((lsGet('sokoban-prog-v1:'+(P.cur||''),{}).done||{})[set]||{}).length}
 
-function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&!sv.S.lost&&!sv.S.over&&sv.S.moves>0?sv.S:null}
+function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&!sv.S.lost&&!sv.S.over&&(sv.S.moves>0||Array.isArray(sv.S.mv)&&sv.S.mv.some(x=>x>0))?sv.S:null} // в Буквограде ходы считает mv[]
 function line(k){
   const r=summary(games(P.cur))[k];
   if(!r.games)return'Ещё не играли';
@@ -191,8 +183,6 @@ function draw(){
   const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines'),sk=saved('sokoban'),bk=saved('bukvograd');
   $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;$('cSk').hidden=!sk;$('cBk').hidden=!bk;
   if(bk)$('cBk').textContent=`Продолжить · бот-${BK[bk.n].toLowerCase()}${bk.size&&bk.size!==15?`, ${bk.size}×${bk.size}`:''}, ${bk.score[0]} : ${bk.score[1]}`;
-  const sz=lsGet('bukvograd-size',15);
-  $('szBk').innerHTML=[15,17,21].map(n=>`<button data-n="${n}" class="${n===sz?'on':''}">${n}×${n}</button>`).join('');
   const bkN=bk?bk.n:bkLevel();
   $('sBk').innerHTML=line('bukvograd:'+bkN)+` <small>(бот-${BK[bkN].toLowerCase()})</small>`;
   if(sk)$('cSk').textContent=`Продолжить · ${sk.set==='c'?'свой набор':SKS[sk.set]}, уровень ${sk.n}`;
@@ -213,7 +203,8 @@ $('nFc').onclick=()=>go('freecell',4);
 $('cMn').onclick=()=>go('mines');
 $('cSk').onclick=()=>go('sokoban');
 $('cBk').onclick=()=>go('bukvograd');
-$('nBkF').onclick=()=>{location.href='bukvograd.html#friends'};
+// новая партия — экран настроек в самой игре: соперник, поле, правила
+$('nBk').onclick=()=>{location.href='bukvograd.html#new'};
 // Сетевые партии игрока: где ваш ход — сверху и цветом. Законченные сразу попадают в статистику.
 let netT=0;
 async function nets(){
@@ -222,16 +213,10 @@ async function nets(){
     const rows=await BNET.mine(20);if(P.cur!==pid)return;
     rows.filter(r=>r.over).forEach(r=>BNET.record(Object.assign(r,{secs:BNET.secs(r)})));
     const k=BNET.key(),act=rows.filter(r=>!r.over).map(r=>({r,my:r.turn===r.keys.indexOf(k)})).sort((a,b)=>b.my-a.my).slice(0,6);
-    // с кем чаще всего играете — счёт встреч
-    BNET.done(300).then(d=>{if(P.cur!==pid)return;const o=BNET.h2h(d)[0];$('bkVs').hidden=!o;
-      if(o)$('bkVs').innerHTML=`Чаще всего играете с ${esc(o.name)}: <b>${o.w} : ${o.l}</b>${o.d?` (ничьих ${o.d})`:''} · счёт встреч`}).catch(()=>{});
     $('bkNets').innerHTML=act.map(({r,my})=>`<button data-id="${r.id}" class="${my?'my':''}"><span>с ${esc(BNET.others(r).join(', '))}</span><small>${esc(BNET.whose(r))} · ${(r.score||[]).join(' : ')}</small></button>`).join('');
   }catch(_){}
 }
-$('szBk').onclick=e=>{const b=e.target.closest('button');if(!b)return;lsSet('bukvograd-size',+b.dataset.n);draw()};
-$('bkVs').onclick=()=>{location.href='bukvograd.html#h2h'};
 $('bkNets').onclick=e=>{const b=e.target.closest('button[data-id]');if(b)location.href='bukvograd.html#g='+b.dataset.id};
-document.querySelectorAll('#nBk button').forEach(b=>b.onclick=()=>{lsSet('bukvograd-level',+b.dataset.s);go('bukvograd',+b.dataset.s)});
 document.querySelectorAll('#nSk button').forEach(b=>b.onclick=()=>go('sokoban',+b.dataset.s));
 document.querySelectorAll('#nMn button').forEach(b=>b.onclick=()=>{lsSet(MNKEY,+b.dataset.s);go('mines',+b.dataset.s)});
 document.querySelectorAll('.more button[data-t]').forEach(b=>b.onclick=()=>openPnl(b.dataset.t));
