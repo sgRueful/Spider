@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=29">
+<link rel="stylesheet" href="common.css?v=30">
 <style>
 main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 6px 8px}
 #gw{flex:none;border-radius:10px;overflow:hidden;max-width:100%}
@@ -148,10 +148,10 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <button class="go" data-close style="width:100%">Закрыть</button>
   </div>
 </div>
-<script src="common.js?v=29"></script>
+<script src="common.js?v=30"></script>
 <script src="bukvo-engine.js?v=4"></script>
 <script src="bukvo-net.js?v=4"></script>
-<script src="bukvo-new.js?v=1"></script>
+<script src="bukvo-new.js?v=2"></script>
 <script>
 {
 // «Буквоград». Два вида партий:
@@ -176,12 +176,14 @@ const words=ws=>ws.map(w=>w.w.toUpperCase()).join(', ');
 function record(done){
   if(!S||NET||S.rec||!S.mv[0])return;
   S.rec=true;
-  recordGame({id:S.gid,player_id:S.pid||P.cur,game:G,suits:S.n,won:!!done&&S.score[0]>S.score[1],score:S.score[0],moves:S.mv[0],seconds:S.time});
+  recordGame({id:S.gid,player_id:S.pid||P.cur,game:G,suits:S.n,won:!!done&&S.end!==-2&&S.score[0]>S.score[1],score:S.score[0],moves:S.mv[0],seconds:S.time});
 }
 const rules=()=>({free:!!S.free,no2:!!S.no2});
 function newGame(n){
   if(n===3){openNew('fr');return}
   n=BK[n]?n:2;
+  // недоигранная партия с ботом засчитывается как поражение — и когда новую начали с главной (её ещё нет на экране)
+  if(!S&&!NET){const sv=load();if(sv&&sv.S&&valid(sv.S)&&!sv.S.over)S=sv.S}
   if(S&&!NET&&!S.over)record();
   leaveNet();clearTimeout(botT);
   S=Object.assign(BNEW.fresh(2,BNEW.curSize(),BNEW.prefs().no2),{game:G,n,time:0,gid:uid(),pid:P.cur});
@@ -223,7 +225,7 @@ function over(){
   if(!NET)record(true);
   else if(!NET.outbox)netRecord();
   if(ME<0)return;
-  const quit=S.end===-2?S.quit:null,best=Math.max(...sc.filter((_,p)=>p!==ME&&p!==quit)),me=sc[ME],won=NET?BNET.won(sc,ME,quit):me>best;
+  const quit=S.end===-2?S.quit:null,best=Math.max(...sc.filter((_,p)=>p!==ME&&p!==quit)),me=sc[ME],won=NET?BNET.won(sc,ME,quit):quit!==ME&&me>best;
   const tbl=sc.map((v,p)=>`${who(p)} ${v}`).join(' · ');
   const why=S.end===-2?` ${S.quit===ME?'Вы завершили':S.names[S.quit]+' завершил(а)'} партию.`:S.end===-1?' Ходов не осталось.':
     S.end===-3?` ${S.quit===ME?'Вы отменили':S.names[S.quit]+' отменил(а)'} партию и начал(а) новую. Ходов не было — в статистику она не идёт.`:'';
@@ -379,6 +381,7 @@ $('pH2h').onclick=e=>{const b=e.target.closest('button');if(!b)return;
 // Экран «Новая партия» (bukvo-new.js). Если партии на экране нет и его закрыли — на главную
 function openNew(w){
   DLGS.forEach(id=>{$(id).hidden=true});
+  if(S&&!NET)save(); // экран смотрит на сохранённую партию с ботом — предупредить, если она не доиграна
   BNEW.open({w,onBot:newGame,onNet:id=>{location.hash='g='+id},onClose:()=>{if(!S)toHub()}});
 }
 // Окно «Партии»: начатые партии (сетевые и с ботом), новая партия, счёт встреч
@@ -391,7 +394,7 @@ function botEntry(){
 }
 async function openParties(title,text){
   $('pT').textContent=title||'Партии';
-  $('pEnd').hidden=!(NET&&S&&!S.over&&ME>=0);
+  $('pEnd').hidden=!(S&&!S.over&&ME>=0);endArm=0;$('pEnd').textContent='Завершить эту партию';
   $('pVs').hidden=true;
   const head=text?`<p>${esc(text)}</p>`:'';
   $('pNets').innerHTML=head+botEntry()+'<p>Загружаю…</p>';
@@ -422,11 +425,12 @@ $('pNets').onclick=e=>{
 };
 $('pNew').onclick=()=>openNew();
 $('pHub').onclick=toHub;
+// Завершить досрочно (по сети и с ботом) — завершившему поражение
 $('pEnd').onclick=()=>{
-  if(!NET||!S||S.over||ME<0)return;
+  if(!S||S.over||ME<0)return;
   if(Date.now()-endArm>3000){endArm=Date.now();$('pEnd').textContent='Точно завершить? Нажмите ещё раз';return}
   endArm=0;$('pEnd').textContent='Завершить эту партию';$('pDlg').hidden=true;
-  recall();S.over=true;S.end=-2;S.quit=ME;logMove(ME,'завершил(а) партию',0);changed();
+  clearTimeout(botT);recall();S.over=true;S.end=-2;S.quit=ME;logMove(ME,'завершил(а) партию',0);changed();
 };
 function route(){
   const m=location.hash.match(/^#g=([0-9a-f-]{36})$/i);

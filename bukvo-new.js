@@ -65,6 +65,8 @@ function showWho(w){
   if(w==='fr')loadFriends();
   goText();
 }
+// Начатая (и не доигранная) партия с ботом: новая заменит её, и она засчитается как поражение
+function botSaved(){const sv=lsGet(saveKey('bukvograd'),null),s=sv&&sv.S;return s&&!s.over&&!s.rec&&Array.isArray(s.mv)&&s.mv[0]>0&&Array.isArray(s.score)?s:null}
 // Новая партия с тем же составом, что у начатой, заменяет её — об этом предупреждаем
 const newKeys=()=>[BNET.key(),...[...pick.values()].map(p=>nameKey(p.name))];
 const clash=()=>prefs().w==='fr'&&pick.size?ACT.filter(r=>BNET.same(r.keys,newKeys())):[];
@@ -72,7 +74,9 @@ function goText(){
   const fr=prefs().w==='fr',c=clash();goArm=0;
   $('nGo').disabled=fr&&!pick.size;
   $('nGo').textContent=!fr?`Начать: бот-${BK[botLevel()].toLowerCase()}`:pick.size?`Начать: вы и ${[...pick.values()].map(x=>x.name).join(', ')}`:'Выберите соперников';
-  $('nWarn').hidden=!c.length;
+  const bs=!fr&&botSaved();
+  $('nWarn').hidden=!c.length&&!bs;
+  if(bs)$('nWarn').textContent=`Начатая партия с ботом (бот-${(BK[bs.n]||'').toLowerCase()}: вы ${bs.score[0]}, бот ${bs.score[1]}) будет засчитана как поражение.`;
   if(c.length){const r=c[0],me=r.keys.indexOf(BNET.key()),moved=(r.mv||[]).some(x=>x>0);
     $('nWarn').textContent=`С этими соперниками уже идёт партия (${(r.score||[]).map((v,j)=>(j===me?'вы ':r.names[j]+' ')+v).join(', ')}). `+
       (moved?'Новая её завершит — вам засчитается поражение.':'Новая её заменит; ходов там не было — в статистику она не пойдёт.')}
@@ -105,7 +109,10 @@ $('fList').onclick=e=>{const b=e.target.closest('button');if(!b||!frList)return;
   if(pick.has(p.id))pick.delete(p.id);else{if(pick.size>=3){toast('Не больше трёх соперников');return}pick.set(p.id,p)}
   b.classList.toggle('on',pick.has(p.id));setPref({fr:[...pick.keys()]});goText()};
 $('nGo').onclick=async()=>{
-  if(prefs().w==='bot'){$('nDlg').hidden=true;cb.onBot(botLevel());return}
+  if(prefs().w==='bot'){
+    if(botSaved()&&Date.now()-goArm>3000){goArm=Date.now();$('nGo').textContent='Нажмите ещё раз — начать новую';return}
+    goArm=0;$('nDlg').hidden=true;cb.onBot(botLevel());return;
+  }
   const me=curP();if(!me||!pick.size)return;
   const c=clash();
   if(c.length&&Date.now()-goArm>3000){goArm=Date.now();$('nGo').textContent='Нажмите ещё раз — начать новую';return}
