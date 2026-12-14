@@ -139,7 +139,9 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
   </section>
 </div>
 <script src="common.js?v=29"></script>
+<script src="bukvo-engine.js?v=4"></script>
 <script src="bukvo-net.js?v=4"></script>
+<script src="bukvo-new.js?v=1"></script>
 <script>
 {
 // Картинки на плитках — настоящие карты из игры
@@ -203,8 +205,8 @@ $('nFc').onclick=()=>go('freecell',4);
 $('cMn').onclick=()=>go('mines');
 $('cSk').onclick=()=>go('sokoban');
 $('cBk').onclick=()=>go('bukvograd');
-// новая партия — экран настроек в самой игре: соперник, поле, правила
-$('nBk').onclick=()=>{location.href='bukvograd.html#new'};
+// новая партия — экран настроек прямо здесь (bukvo-new.js); в игру — только после «Начать»
+$('nBk').onclick=()=>BNEW.open({onBot:n=>go('bukvograd',n),onNet:id=>{location.href='bukvograd.html#g='+id}});
 // Сетевые партии игрока: где ваш ход — сверху и цветом. Законченные сразу попадают в статистику.
 let netT=0;
 async function nets(){
