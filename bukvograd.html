@@ -12,10 +12,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=26">
+<link rel="stylesheet" href="common.css?v=27">
 <style>
 main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 6px 8px}
-#grid{display:grid;grid-template-columns:repeat(15,var(--cs));grid-auto-rows:var(--cs);gap:1px;padding:3px;border-radius:10px;background:rgba(0,0,0,.28);box-shadow:inset 0 1px 3px rgba(0,0,0,.4);touch-action:none}
+#gw{flex:none;border-radius:10px;overflow:hidden;max-width:100%}
+#gw.zoom{overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
+#grid{display:grid;grid-template-columns:repeat(var(--n,15),var(--cs));grid-auto-rows:var(--cs);gap:1px;padding:3px;border-radius:10px;background:rgba(0,0,0,.28);box-shadow:inset 0 1px 3px rgba(0,0,0,.4);touch-action:none;width:max-content}
+#gw.zoom #grid{touch-action:pan-x pan-y}
 .q{position:relative;border-radius:calc(var(--cs)*.16);background:rgba(255,255,255,.07);display:grid;place-items:center;font-weight:800;font-size:calc(var(--cs)*.36);line-height:1;color:rgba(255,255,255,.75);overflow:hidden}
 .q.W3{background:#b8432f}.q.W2{background:#c77a8c}.q.L3{background:#2f6ea3}.q.L2{background:#5d9cbf}
 .q.st{background:#c77a8c;font-size:calc(var(--cs)*.62);color:#fff3}
@@ -57,6 +60,11 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
 #fList button{min-height:46px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #fList button.on{border-color:var(--acc);background:var(--accs)}
 #fGo{width:100%}
+.szs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}
+.szs button{min-height:40px;padding:0 4px;font-size:15px}
+.szs button.on{border-color:var(--acc);background:var(--accs);box-shadow:0 0 0 1px var(--acc)}
+#vTab td,#vTab th{padding:6px 4px}
+#vLast li{flex-direction:column;gap:2px}#vLast li span:last-child{text-align:left;color:var(--ink)}#vLast li span:first-child{color:var(--mute);font-size:13px}
 #wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:16px;padding:20px}
 #wait[hidden]{display:none}
 .pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 14px}
@@ -83,7 +91,7 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
   <div class="stats" id="score" role="button" tabindex="0" aria-label="Счёт и ходы"></div>
 </header>
 <main id="board" aria-label="Поле">
-  <div id="grid"></div>
+  <div id="gw"><div id="grid"></div></div>
   <div id="msg" aria-live="polite"></div>
   <div id="rackRow">
     <button class="rb" id="bBack" aria-label="Вернуть буквы с поля"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.5 8c-2.6 0-5 1-6.9 2.6L2 7v9h9l-3.6-3.6A8 8 0 0 1 20.1 16l2.4-.8A10.5 10.5 0 0 0 12.5 8z"/></svg></button>
@@ -119,11 +127,15 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
   <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pT">
     <button class="x" data-close aria-label="Закрыть">×</button>
     <h2 id="pT">Партии</h2>
+    <p id="pVs" hidden></p>
     <h4>С друзьями по сети</h4>
     <div class="nets" id="pNets"></div>
     <button class="go" id="pFr" style="width:100%">Новая партия с друзьями</button>
     <h4>Новая партия с ботом</h4>
+    <div class="szs" id="pSz"></div>
     <div class="lv" id="pBot"></div>
+    <h4>Счёт встреч</h4>
+    <div class="nets" id="pH2h"></div>
     <button id="pEnd" hidden>Завершить эту партию</button>
     <button id="pHub" style="width:100%;margin-top:10px">На главный экран</button>
   </div>
@@ -134,7 +146,19 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <h2 id="fT">С друзьями</h2>
     <p id="fP">Выберите от одного до трёх соперников. Первый ход — ваш.</p>
     <div id="fList"></div>
+    <div class="szs" id="fSz"></div>
     <button id="fGo" class="go" disabled>Начать партию</button>
+  </div>
+</div>
+<div id="vDlg" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="vT">
+    <button class="x" data-close aria-label="Закрыть">×</button>
+    <h2 id="vT">Счёт встреч</h2>
+    <p id="vP"></p>
+    <div class="scroll"><table id="vTab"></table></div>
+    <h4>Последние партии</h4>
+    <ol id="vLast" class="last"></ol>
+    <button class="go" data-close style="width:100%">Закрыть</button>
   </div>
 </div>
 <div id="hDlg" class="ov" hidden>
@@ -145,18 +169,20 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <button class="go" data-close style="width:100%">Закрыть</button>
   </div>
 </div>
-<script src="common.js?v=26"></script>
-<script src="bukvo-engine.js?v=1"></script>
-<script src="bukvo-net.js?v=2"></script>
+<script src="common.js?v=27"></script>
+<script src="bukvo-engine.js?v=2"></script>
+<script src="bukvo-net.js?v=3"></script>
 <script>
 {
 // «Буквоград». Два вида партий:
 //  — с ботом: игрок 0 — человек, игрок 1 — бот (уровень S.n: 1 — новичок, 2 — знаток, 4 — мастер), хранится на телефоне;
 //  — по сети (NET): 2–4 игрока, состояние лежит в Supabase (bukvo-net.js), адрес партии — #g=номер.
 // Состояние S: board, bag, racks[], score[], mv[] (ходов у каждого), turn, passes, over, log[], last[].
-const G='bukvograd',B=BUKVO,N=B.N;
+const G='bukvograd',B=BUKVO;
+let N=15,L=B.layout(15); // размер поля текущей партии и раскладка бонусов
 const main=$('board'),grid=$('grid'),rackEl=$('rack');
-let D=null,S=null,NET=null,ME=0,pend=[],sel=null,drag=null,cells=[],botT=0,passArm=0,endArm=0,note='',pollT=0;
+let D=null,S=null,NET=null,ME=0,pend=[],sel=null,drag=null,cells=[],botT=0,passArm=0,endArm=0,note='',pollT=0,zoom=false,lastTap=null,tapT=0;
+const SZKEY='bukvograd-size',curSize=()=>B.SIZES.includes(lsGet(SZKEY,15))?lsGet(SZKEY,15):15;
 
 const tileHtml=(l,b,cls)=>`<span class="t${b?' bl':''}${cls?' '+cls:''}">${l==='*'?'★':l}${b||l==='*'?'':`<i>${B.VAL[l]}</i>`}</span>`;
 const nP=()=>S.racks.length;
@@ -173,9 +199,9 @@ function record(done){
   S.rec=true;
   recordGame({id:S.gid,player_id:S.pid||P.cur,game:G,suits:S.n,won:!!done&&S.score[0]>S.score[1],score:S.score[0],moves:S.mv[0],seconds:S.time});
 }
-function fresh(n){
-  const bag=B.newBag();
-  return{board:new Array(N*N).fill(null),bag,racks:Array.from({length:n},()=>bag.splice(0,B.C)),score:new Array(n).fill(0),mv:new Array(n).fill(0),
+function fresh(n,size){
+  const bag=B.newBag(undefined,size);
+  return{size,board:new Array(size*size).fill(null),bag,racks:Array.from({length:n},()=>bag.splice(0,B.C)),score:new Array(n).fill(0),mv:new Array(n).fill(0),
     turn:0,passes:0,over:false,log:[],last:[]};
 }
 function newGame(n){
@@ -183,7 +209,8 @@ function newGame(n){
   n=BK[n]?n:2;
   if(S&&!NET&&!S.over)record();
   leaveNet();clearTimeout(botT);
-  S=Object.assign(fresh(2),{game:G,n,time:0,gid:uid(),pid:P.cur});
+  S=Object.assign(fresh(2,curSize()),{game:G,n,time:0,gid:uid(),pid:P.cur});
+  if(S.size===21&&!lsGet('bukvograd-zoomtip',0)){lsSet('bukvograd-zoomtip',1);setTimeout(()=>toast('Двойное нажатие по полю — приблизить'),600)}
   S.turn=Math.random()<.5?0:1;ME=0;
   lsSet('bukvograd-level',n);
   pend=[];sel=null;note='';
@@ -226,7 +253,7 @@ function over(){
   const why=S.end===-2?` ${S.quit===ME?'Вы завершили':S.names[S.quit]+' завершил(а)'} партию.`:S.end===-1?' Ходов не осталось.':'';
   const title=won?'Победа!':quit===ME?'Партия завершена':me===best?'Ничья':NET?'Победа за соперником':'Бот выиграл';
   setTimeout(()=>{if((NET?NET.id:S.gid)!==gid)return;
-    if(NET)openParties(title,tbl+'.'+why);
+    if(NET){const t0=Date.now(),go=()=>{if(NET&&NET.outbox&&Date.now()-t0<8000)setTimeout(go,300);else openParties(title,tbl+'.'+why)};go()}
     else openDlg({won,title,text:`${tbl} (бот-${BK[S.n].toLowerCase()}).${why} Ещё партию?`,current:G+':'+S.n})},900);
 }
 
@@ -346,10 +373,42 @@ addEventListener('online',()=>{if(NET)flush()});
 setInterval(()=>{if(NET&&NET.outbox&&!NET.busy&&!document.hidden)flush()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NET)poll()});
 
+// Выбор размера поля для новой партии (запоминается)
+function sizeSeg(el){
+  el.innerHTML=B.SIZES.map(n=>`<button data-n="${n}" class="${n===curSize()?'on':''}">${n}×${n}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;lsSet(SZKEY,+b.dataset.n);el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+}
+// ---------- счёт встреч ----------
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+function h2hLine(o){return`<button data-k="${esc(o.key)}"><span>${esc(o.name)}</span><small>${o.games} ${plural(o.games,'партия','партии','партий')} · вы <b>${o.w}</b> : <b>${o.l}</b>${o.d?` · ничьих ${o.d}`:''}</small></button>`}
+function botLines(){
+  const st=summary(games(P.cur));
+  return[1,2,4].map(n=>{const r=st['bukvograd:'+n];return r.games?`<button data-bot="${n}"><span>Бот-${BK[n].toLowerCase()}</span><small>${r.games} ${plural(r.games,'партия','партии','партий')} · вы <b>${r.wins}</b> : <b>${r.games-r.wins}</b></small></button>`:''}).join('');
+}
+let H2H=[];
+function openVs(o){
+  $('vT').textContent=(o.bot?'':'Вы и ')+o.name;
+  if(o.bot){
+    $('vP').textContent=`Партий: ${o.games}. Ваших побед: ${o.wins} (${pct(o.wins,o.games)}). Подробная история — только для партий с друзьями.`;
+    $('vTab').innerHTML='';$('vLast').innerHTML='';$('vDlg').hidden=false;return;
+  }
+  const avg=(x)=>o.games?Math.round(x/o.games):'—';
+  $('vP').textContent=`Сыграно ${o.games} ${plural(o.games,'партия','партии','партий')}${o.d?`, ничьих ${o.d}`:''}.`;
+  $('vTab').innerHTML=`<tr><th class="l"></th><th>Вы</th><th>${esc(o.name)}</th></tr>
+<tr><td class="l">Побед</td><td>${o.w} <small>${pct(o.w,o.games)}</small></td><td>${o.l} <small>${pct(o.l,o.games)}</small></td></tr>
+<tr><td class="l">Очков в среднем</td><td>${avg(o.my)}</td><td>${avg(o.their)}</td></tr>
+<tr><td class="l">Лучший результат</td><td>${o.bestMy??'—'}</td><td>${o.bestTheir??'—'}</td></tr>`;
+  $('vLast').innerHTML=o.last.map(g=>`<li><span>${dt(g.t)} · ${g.size}×${g.size}${g.n>2?` · ${g.n} игрока`:''}</span><span><b>${g.a} : ${g.b}</b> · ${g.res>0?'победа':g.res<0?'поражение':'ничья'}${g.quit?' (досрочно)':''}</span></li>`).join('');
+  $('vDlg').hidden=false;
+}
+$('pH2h').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.bot){const n=+b.dataset.bot,r=summary(games(P.cur))['bukvograd:'+n];openVs({bot:true,name:'Бот-'+BK[n].toLowerCase(),games:r.games,wins:r.wins});return}
+  const o=H2H.find(x=>x.key===b.dataset.k);if(o)openVs(o)};
+
 // Новая партия с друзьями: соперники — из общего списка игроков
 async function openFriends(){
   const me=curP();if(!me){toast('Сначала введите своё имя');return}
-  $('pDlg').hidden=true;$('fDlg').hidden=false;
+  $('pDlg').hidden=true;$('fDlg').hidden=false;sizeSeg($('fSz'));
   const pick=new Map();
   $('fList').innerHTML='';$('fGo').disabled=true;$('fP').textContent='Загружаю список игроков…';
   let all;
@@ -364,7 +423,7 @@ async function openFriends(){
     $('fGo').textContent=pick.size?`Начать: вы и ${[...pick.values()].map(x=>x.name).join(', ')}`:'Начать партию'};
   $('fGo').onclick=async()=>{
     const ps=[{id:realId(me.id),name:me.name},...pick.values()];
-    const st=Object.assign(fresh(ps.length),{v:1,names:ps.map(p=>p.name),keys:ps.map(p=>nameKey(p.name)),t0:Date.now()});
+    const st=Object.assign(fresh(ps.length,curSize()),{v:1,names:ps.map(p=>p.name),keys:ps.map(p=>nameKey(p.name)),t0:Date.now()});
     st.rec=Object.fromEntries(st.keys.map(k=>[k,uid()]));
     const id=uid();$('fGo').disabled=true;
     try{await BNET.create({id,players:ps.map(p=>p.id),names:st.names,keys:st.keys,state:st,turn:0,ver:0,over:false})}
@@ -379,8 +438,16 @@ async function openParties(title,text){
   const st=summary(games(P.cur));
   $('pBot').querySelectorAll('button').forEach(b=>{const r=st['bukvograd:'+b.dataset.s];b.querySelector('small').textContent=r.wins?`побед ${r.wins}`:'побед пока нет';b.classList.toggle('sel',!NET&&S&&S.n===+b.dataset.s)});
   $('pEnd').hidden=!(NET&&S&&!S.over&&ME>=0);
+  sizeSeg($('pSz'));$('pVs').hidden=true;
   $('pNets').innerHTML=text?`<p>${esc(text)}</p>`:'<p>Загружаю…</p>';
+  $('pH2h').innerHTML=botLines()||'<p>Загружаю…</p>';
   $('pDlg').hidden=false;
+  BNET.done().then(rows=>{
+    H2H=BNET.h2h(rows);
+    $('pH2h').innerHTML=(H2H.map(h2hLine).join('')+botLines())||'<p>Сыгранных партий пока нет.</p>';
+    // в конце сетевой партии — счёт встреч с каждым её участником
+    if(text&&NET&&S){const opp=H2H.filter(o=>S.keys.includes(o.key));if(opp.length){$('pVs').innerHTML=`Счёт встреч: ${opp.map(o=>`с ${esc(o.name)} — <b>${o.w} : ${o.l}</b>`).join(', ')}`;$('pVs').hidden=false}}
+  }).catch(()=>{$('pH2h').innerHTML=botLines()+'<p>Нет связи с сервером — счёт встреч с друзьями не загрузился.</p>'});
   try{
     const rows=await BNET.mine(20);
     rows.filter(r=>r.over).forEach(r=>BNET.record(Object.assign(r,{secs:BNET.secs(r)})));
@@ -403,6 +470,7 @@ $('pEnd').onclick=()=>{
 function route(){
   const m=location.hash.match(/^#g=([0-9a-f-]{36})$/i);
   if(m){openNet(m[1]);return true}
+  if(location.hash==='#h2h'){history.replaceState(null,'',location.pathname+location.search);if(!S)restoreBot();openParties();setTimeout(()=>$('pH2h').scrollIntoView({block:'center'}),400);return true}
   if(location.hash==='#friends'){history.replaceState(null,'',location.pathname+location.search);if(!S)restoreBot();openFriends();return true}
   return false;
 }
@@ -432,6 +500,12 @@ function askLetter(cb){
 }
 
 // ---------- рисование ----------
+// Поле нужного размера: при смене партии перестраиваем клетки
+function setSize(){
+  const n=B.sizeOf(S.board);
+  if(n===N&&cells.length===n*n)return;
+  N=n;L=B.layout(n);grid.style.setProperty('--n',n);zoom=false;$('gw').classList.remove('zoom');build();layout();
+}
 function build(){
   grid.innerHTML='';cells=[];
   for(let i=0;i<N*N;i++){const d=document.createElement('div');d.dataset.i=i;grid.appendChild(d);cells.push(d)}
@@ -450,13 +524,14 @@ function status(){
 }
 function draw(){
   if(!S)return;
+  setSize();
   const pm=new Map(pend.map(p=>[p.i,p])),last=new Set(S.last);
   for(let i=0;i<N*N;i++){
-    const t=S.board[i],p=pm.get(i),bon=B.BONUS[i];
+    const t=S.board[i],p=pm.get(i),bon=L.BONUS[i];
     let cls='q',html='';
     if(t)html=tileHtml(t.l,t.b,last.has(i)?'lm':'');
     else if(p)html=tileHtml(p.l,p.b,'pd');
-    else if(i===B.CENTER){cls+=' st';html='★'}
+    else if(i===L.CENTER){cls+=' st';html='★'}
     else if(bon){cls+=' '+bon;html='×'+bon[1]}
     const el=cells[i];if(el.className!==cls)el.className=cls;
     if(el.innerHTML!==html)el.innerHTML=html;
@@ -464,7 +539,7 @@ function draw(){
   const used=new Set(pend.map(p=>p.k)),r=myRack();
   rackEl.innerHTML=r.map((l,k)=>tileHtml(l,0,(used.has(k)?'used':'')+(sel===k?' sel':'')).replace('<span',`<span data-k="${k}"`)).join('');
   $('score').innerHTML=S.score.map((v,p)=>`<span class="${p===S.turn&&!S.over?'tn':''}">${esc(String(who(p)).slice(0,9))}<b class="${p===ME?'me':''}">${v}</b></span>`).join('')+`<span>Мешок<b>${S.bag.length}</b></span>`;
-  $('lvl').textContent=NET?`По сети · ${nP()} ${plural(nP(),'игрок','игрока','игроков')}`:'Бот · '+BK[S.n].toLowerCase();
+  $('lvl').textContent=(NET?`По сети · ${nP()} ${plural(nP(),'игрок','игрока','игроков')}`:'Бот · '+BK[S.n].toLowerCase())+(N!==15?` · ${N}×${N}`:'');
   const me=human();
   $('bSwap').disabled=!me;$('bPass').disabled=!me;
   const e=me?check():null;
@@ -480,26 +555,37 @@ function layout(){
   // подставка: 7 букв, две кнопки по бокам, зазоры
   const ts=Math.max(28,Math.min(52,Math.floor((w-132)/7)));
   main.style.setProperty('--ts',ts+'px');
-  const cs=Math.max(16,Math.floor((Math.min(w,h-ts-10-22-16)-6-14)/N));
-  main.style.setProperty('--cs',cs+'px');
+  const side=Math.min(w,h-ts-10-22-16),cs=Math.max(14,Math.floor((side-6-(N-1))/N));
+  // приближение: клетки крупнее, поле прокручивается внутри прежней рамки
+  const zc=Math.max(Math.round(cs*1.9),34);
+  main.style.setProperty('--cs',(zoom?zc:cs)+'px');
+  const box=cs*N+(N-1)+6;$('gw').style.width=box+'px';$('gw').style.height=box+'px';
+}
+function toggleZoom(i){
+  zoom=!zoom;$('gw').classList.toggle('zoom',zoom);layout();
+  if(zoom&&i!=null){const g=$('gw'),c=cells[i];g.scrollLeft=c.offsetLeft+c.offsetWidth/2-g.clientWidth/2;g.scrollTop=c.offsetTop+c.offsetHeight/2-g.clientHeight/2}
 }
 
 // ---------- нажатия и перетаскивание ----------
 function cellAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#grid > div'):null}
 function down(e){
-  if(e.button>0||!S||ME<0)return;
+  if(e.button>0||!S)return;
   const rt=e.target.closest('#rack .t'),bt=e.target.closest('#grid > div');
+  // нажатие на клетку поля обрабатывается при отпускании: так поле можно двигать пальцем (в приближении)
+  // и приближать двойным нажатием
+  if(bt&&!pend.some(p=>p.i===+bt.dataset.i)){drag={cell:+bt.dataset.i,x:e.clientX,y:e.clientY,pid:e.pointerId,on:false};return}
+  if(ME<0)return;
   // свои буквы можно двигать по подставке и не в свой ход
   if(!human()){if(rt)drag={k:+rt.dataset.k,from:'rack',el:rt,x:e.clientX,y:e.clientY,pid:e.pointerId,on:false,g:null,only:true};return}
   let src=null;
   if(rt&&!rt.classList.contains('used'))src={k:+rt.dataset.k,from:'rack',el:rt};
   else if(bt&&pend.some(p=>p.i===+bt.dataset.i)){const p=pend.find(p=>p.i===+bt.dataset.i);src={k:p.k,from:'board',i:p.i,el:bt.querySelector('.t')}}
-  else if(bt){if(sel!=null)put(sel,+bt.dataset.i);else if(!S.board[+bt.dataset.i])toast('Выберите букву внизу, потом клетку');return}
   if(!src)return;
   drag={...src,x:e.clientX,y:e.clientY,pid:e.pointerId,on:false,g:null};
 }
 function move(e){
   if(!drag||e.pointerId!==drag.pid)return;
+  if(drag.cell!=null){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>10)drag.moved=true;return}
   if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
     drag.on=true;const g=drag.el.cloneNode(true);g.classList.remove('sel','pd','used');g.classList.add('ghost');
     g.style.setProperty('--ts',getComputedStyle(main).getPropertyValue('--ts'));g.style.width=g.style.height='var(--ts)';g.style.fontSize='';document.body.appendChild(g);drag.g=g;
@@ -511,6 +597,7 @@ function move(e){
 function up(e){
   if(!drag||e.pointerId!==drag.pid)return;
   const d=drag;drag=null;
+  if(d.cell!=null){if(!d.moved)tapCell(d.cell,e);return}
   grid.querySelectorAll('.drop').forEach(c=>c.classList.remove('drop'));
   if(d.g)d.g.remove();if(d.el)d.el.style.opacity='';
   if(!d.on){ // простое нажатие
@@ -533,10 +620,19 @@ function up(e){
   }
   draw();
 }
+function tapCell(i,e){
+  const now=Date.now(),dbl=lastTap&&now-lastTap.t<350&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<30;
+  lastTap=dbl?null:{t:now,x:e.clientX,y:e.clientY};clearTimeout(tapT);
+  if(dbl&&sel==null){toggleZoom(i);return}
+  if(human()&&sel!=null){put(sel,i);return}
+  if(!human()||S.board[i])return;
+  // подсказку показываем, только если это не первое нажатие двойного
+  tapT=setTimeout(()=>toast('Выберите букву внизу, потом клетку'),360);
+}
 document.addEventListener('pointerdown',e=>{if(e.target.closest('#grid,#rack'))down(e)});
 document.addEventListener('pointermove',move);
 document.addEventListener('pointerup',up);
-document.addEventListener('pointercancel',e=>{if(drag&&drag.g)drag.g.remove();if(drag&&drag.el)drag.el.style.opacity='';drag=null;draw()});
+document.addEventListener('pointercancel',e=>{if(drag&&drag.cell!=null){drag=null;return}if(drag&&drag.g)drag.g.remove();if(drag&&drag.el)drag.el.style.opacity='';drag=null;draw()});
 main.addEventListener('contextmenu',e=>e.preventDefault());
 
 $('bGo').onclick=commit;
@@ -545,7 +641,7 @@ $('bSwap').onclick=openSwap;
 $('bBack').onclick=recall;
 $('bMix').onclick=mix;
 $('bNew').onclick=()=>openParties();
-const DLGS=['xDlg','lDlg','hDlg','pDlg','fDlg'];
+const DLGS=['xDlg','lDlg','hDlg','pDlg','fDlg','vDlg'];
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.ov').hidden=true});
 DLGS.forEach(id=>$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).hidden=true}));
 function openLog(){
@@ -566,7 +662,7 @@ addEventListener('keydown',e=>{
 // ---------- сохранение ----------
 function save(){if(!S)return;if(NET)saveNet();else lsSet(saveKey(G),{S})}
 function load(){return lsGet(saveKey(G),null)}
-function valid(s){try{return s.game===G&&BK[s.n]&&s.board.length===N*N&&s.racks.length===2&&Array.isArray(s.bag)&&Array.isArray(s.mv)}catch(_){return false}}
+function valid(s){try{return s.game===G&&BK[s.n]&&B.SIZES.some(n=>n*n===s.board.length)&&s.racks.length===2&&Array.isArray(s.bag)&&Array.isArray(s.mv)}catch(_){return false}}
 function restore(sv){
   if(sv&&sv.S&&!sv.S.mv&&Array.isArray(sv.S.racks))sv.S.mv=[sv.S.moves||0,0]; // партии первой версии
   if(sv&&sv.S&&valid(sv.S)&&!sv.S.over){S=sv.S;ME=0;pend=[];sel=null;note='';draw();if(S.turn===1)botSoon();return true}

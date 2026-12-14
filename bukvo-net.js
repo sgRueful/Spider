@@ -9,6 +9,29 @@ const BNET={
     const k=BNET.key(p);if(!k||!SUPA.url)return Promise.resolve([]);
     return api(`bg_games?select=id,names,keys,turn,ver,over,created_at,updated_at,score:state->score,mv:state->mv,rec:state->rec,end:state->end,quit:state->quit&keys=cs.${BNET.arr(k)}&order=updated_at.desc&limit=${limit||20}`);
   },
+  // законченные партии игрока — для счёта встреч
+  done(limit,p){
+    const k=BNET.key(p);if(!k||!SUPA.url)return Promise.resolve([]);
+    return api(`bg_games?select=id,names,keys,updated_at,score:state->score,end:state->end,quit:state->quit,size:state->size&keys=cs.${BNET.arr(k)}&over=is.true&order=updated_at.desc&limit=${limit||1000}`);
+  },
+  // Счёт встреч: для каждого соперника — партии, победы, ничьи, очки. В партии на 3–4 игроков
+  // каждая пара сравнивается по своим очкам. Кто завершил партию досрочно — проиграл каждому из оставшихся.
+  h2h(rows,p){
+    const me=BNET.key(p),m=new Map();
+    for(const r of rows){
+      const i=r.keys.indexOf(me);if(i<0||!Array.isArray(r.score))continue;
+      const quit=r.end===-2?r.quit:null;
+      r.keys.forEach((k,j)=>{
+        if(j===i)return;
+        let o=m.get(k);if(!o)m.set(k,o={key:k,name:r.names[j],games:0,w:0,l:0,d:0,my:0,their:0,bestMy:null,bestTheir:null,last:[]});
+        const a=r.score[i],b=r.score[j],res=quit===i?-1:quit===j?1:Math.sign(a-b);
+        o.games++;if(res>0)o.w++;else if(res<0)o.l++;else o.d++;
+        o.my+=a;o.their+=b;o.bestMy=Math.max(o.bestMy??-1e9,a);o.bestTheir=Math.max(o.bestTheir??-1e9,b);
+        if(o.last.length<10)o.last.push({t:r.updated_at,size:r.size||15,a,b,res,n:r.keys.length,quit:quit!=null});
+      });
+    }
+    return[...m.values()].sort((x,y)=>y.games-x.games||x.name.localeCompare(y.name,'ru'));
+  },
   ver:id=>api(`bg_games?select=ver&id=eq.${encodeURIComponent(id)}`).then(r=>r[0]?r[0].ver:null),
   get:id=>api(`bg_games?select=id,ver,over,state&id=eq.${encodeURIComponent(id)}`).then(r=>r[0]||null),
   create:row=>post('bg_games',[row]),

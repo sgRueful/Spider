@@ -1,16 +1,30 @@
 // «Буквоград»: правила, словарь, подсчёт очков и бот. Без интерфейса — работает и в браузере, и в node (для проверок).
-// Поле 15×15, клетка i = y*15+x. Фишка на поле: {l:'к', b:1 — если это «звёздочка» (пустая фишка, 0 очков)}.
+// Поле n×n (15, 17 или 21), клетка i = y*n+x. Фишка на поле: {l:'к', b:1 — если это «звёздочка» (пустая фишка, 0 очков)}.
+// Размер поля функции узнают по длине массива board.
 (function(root){
-const N=15,C=7,ABC='абвгдежзийклмнопрстуфхцчшщъыьэюя',BINGO=20;
+const C=7,ABC='абвгдежзийклмнопрстуфхцчшщъыьэюя',BINGO=20;
 const LI={};[...ABC].forEach((c,k)=>{LI[c]=k});
 // Сколько фишек каждой буквы в мешке и сколько очков она стоит (свои, подобраны под русский словарь)
 const COUNT={а:9,о:10,е:8,и:7,н:6,р:5,т:6,с:6,к:4,л:4,в:4,п:3,м:3,д:3,у:3,я:2,ь:2,г:2,з:2,б:2,ы:2,ч:1,ц:1,й:1,х:1,ж:1,ш:1,ф:1,щ:1,э:1,ю:1,ъ:1,'*':2};
 const VAL={а:1,о:1,е:1,и:1,н:1,р:1,т:1,с:1,к:2,л:2,в:2,п:3,м:3,д:3,у:3,я:4,ь:4,г:4,з:4,б:4,ы:5,ч:5,й:5,х:5,ж:6,ш:6,ц:6,ф:7,ю:7,щ:8,э:8,ъ:10,'*':0};
-// Бонусные клетки: L2/L3 — буква ×2/×3, W2/W3 — слово ×2/×3. Задаём восьмую часть поля, остальное — отражения.
-const OCT={W3:[[0,4]],W2:[[1,1],[2,5],[3,7]],L3:[[0,0],[1,6],[4,4]],L2:[[0,7],[1,3],[3,5],[6,6],[5,7]]};
-const BONUS=new Array(N*N).fill('');
-for(const k in OCT)for(const [r,c] of OCT[k])for(const [a,b] of [[r,c],[c,r]])for(const y of [a,N-1-a])for(const x of [b,N-1-b])BONUS[y*N+x]=k;
-const CENTER=7*N+7;BONUS[CENTER]='W2';
+// Бонусные клетки: L2/L3 — буква ×2/×3, W2/W3 — слово ×2/×3. Задаём восьмую часть поля (строка ≤ столбец ≤ середина),
+// остальное — отражения. Для каждого размера поля — своя раскладка.
+const OCTS={
+  15:{W3:[[0,4]],W2:[[1,1],[2,5],[3,7]],L3:[[0,0],[1,6],[4,4]],L2:[[0,7],[1,3],[3,5],[6,6],[5,7]]},
+  17:{W3:[[0,5]],W2:[[1,1],[2,6],[4,8],[3,3]],L3:[[0,0],[1,7],[5,5]],L2:[[0,8],[1,3],[3,6],[7,7],[6,8]]},
+  21:{W3:[[0,0],[0,7]],W2:[[1,1],[2,6],[4,4],[5,10],[3,9]],L3:[[1,4],[3,3],[6,8],[0,10]],L2:[[0,3],[2,9],[4,7],[7,7],[9,9],[8,10],[2,2]]}};
+const SIZES=[15,17,21],LAY={};
+function layout(n){
+  if(LAY[n])return LAY[n];
+  const O=OCTS[n]||OCTS[15];n=OCTS[n]?n:15;
+  const BONUS=new Array(n*n).fill('');
+  for(const k in O)for(const [r,c] of O[k])for(const [a,b] of [[r,c],[c,r]])for(const y of [a,n-1-a])for(const x of [b,n-1-b])BONUS[y*n+x]=k;
+  const h=(n-1)/2,CENTER=h*n+h;BONUS[CENTER]='W2';
+  return LAY[n]={N:n,BONUS,CENTER};
+}
+const sizeOf=board=>Math.round(Math.sqrt(board.length));
+// Букв в мешке — по размеру поля: 15×15 — 104 и 2 звёздочки, 17×17 — в 1,25 раза больше, 21×21 — в 1,9 раза
+const BAGK={15:1,17:1.25,21:1.9},STARS={15:2,17:3,21:4};
 
 // ---------- словарь: префиксное дерево в типизированных массивах ----------
 // узел: буква, первый ребёнок, следующий брат, конец слова
@@ -41,8 +55,9 @@ function Dict(text){
 }
 
 // ---------- мешок ----------
-function newBag(rnd){
-  const a=[];for(const k in COUNT)for(let i=0;i<COUNT[k];i++)a.push(k);
+function newBag(rnd,n){
+  n=BAGK[n]?n:15;
+  const a=[];for(const k in COUNT){const m=k==='*'?STARS[n]:Math.max(1,Math.round(COUNT[k]*BAGK[n]));for(let i=0;i<m;i++)a.push(k)}
   rnd=rnd||Math.random;
   for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
   return a;
@@ -53,6 +68,7 @@ const tileVal=t=>t.b?0:VAL[t.l];
 // board — массив N*N из null или {l,b}; place — [{i,l,b}] новые фишки.
 // Ответ: {ok, err, words:[{w,s}], score, bingo} — words со счётом каждого слова
 function evaluate(board,place,dict){
+  const {N,BONUS,CENTER}=layout(sizeOf(board));
   if(!place.length)return{ok:false,err:'Выложите буквы на поле'};
   const at=new Map(place.map(p=>[p.i,p]));
   if(at.size!==place.length)return{ok:false,err:'Две фишки в одной клетке'};
@@ -105,6 +121,7 @@ function evaluate(board,place,dict){
 // ---------- бот: все возможные ходы (алгоритм с «якорями» и проверкой поперечных слов) ----------
 // rack — массив букв, '*' — звёздочка. Ответ — список ходов {place:[{i,l,b}], score, words}
 function allMoves(board,rack,dict,limit){
+  const {N,CENTER}=layout(sizeOf(board));
   const out=[],seen=new Set();
   const empty=board.every(t=>!t);
   const cnt=new Array(33).fill(0);for(const r of rack)cnt[r==='*'?32:LI[r]]++;
@@ -207,6 +224,6 @@ function botMove(board,rack,dict,level,rnd){
   return pool[Math.floor(rnd()*pool.length)];
 }
 
-const api={N,C,ABC,COUNT,VAL,BONUS,CENTER,BINGO,Dict,newBag,tileVal,evaluate,allMoves,botMove};
+const api={C,ABC,COUNT,VAL,BINGO,SIZES,layout,sizeOf,Dict,newBag,tileVal,evaluate,allMoves,botMove};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BUKVO=api;
 })(this);
