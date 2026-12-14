@@ -55,6 +55,7 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
 .nets button.cur{box-shadow:0 0 0 1px var(--acc)}
 .nets p{margin:0;color:var(--mute);font-size:14px}
 #pEnd{width:100%;margin-top:10px;color:#ffb3bd}
+#eVs b,#eP b{color:var(--ink)}
 #vTab td,#vTab th{padding:6px 4px}
 #vLast li{flex-direction:column;gap:2px}#vLast li span:last-child{text-align:left;color:var(--ink)}#vLast li span:first-child{color:var(--mute);font-size:13px}
 #wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:16px;padding:20px}
@@ -119,7 +120,6 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
   <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pT">
     <button class="x" data-close aria-label="Закрыть">×</button>
     <h2 id="pT">Партии</h2>
-    <p id="pVs" hidden></p>
     <h4>Начатые партии</h4>
     <div class="nets" id="pNets"></div>
     <button class="go" id="pNew" style="width:100%">Новая партия</button>
@@ -127,6 +127,15 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <div class="nets" id="pH2h"></div>
     <button id="pEnd" hidden>Завершить эту партию</button>
     <button id="pHub" style="width:100%;margin-top:10px">На главный экран</button>
+  </div>
+</div>
+<div id="eDlg" class="ov" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="eT">
+    <button class="x" id="eX" aria-label="На главную">×</button>
+    <h2 id="eT"></h2>
+    <p id="eP"></p>
+    <p id="eVs" hidden></p>
+    <button class="go" id="eGo" style="width:100%">На главную</button>
   </div>
 </div>
 <div id="vDlg" class="ov" hidden>
@@ -231,8 +240,17 @@ function over(){
     S.end===-3?` ${S.quit===ME?'Вы отменили':S.names[S.quit]+' отменил(а)'} партию и начал(а) новую. Ходов не было — в статистику она не идёт.`:'';
   const title=S.end===-3?'Партия отменена':won?'Победа!':quit===ME?'Партия завершена':me===best?'Ничья':NET?'Победа за соперником':'Бот выиграл';
   setTimeout(()=>{if((NET?NET.id:S.gid)!==gid)return;
-    if(NET){const t0=Date.now(),go=()=>{if(NET&&NET.outbox&&Date.now()-t0<8000)setTimeout(go,300);else openParties(title,tbl+'.'+why)};go()}
-    else openParties(title,`${tbl} (бот-${BK[S.n].toLowerCase()}).${why}`)},900);
+    if(NET){const t0=Date.now(),go=()=>{if(NET&&NET.outbox&&Date.now()-t0<8000)setTimeout(go,300);else openEnd(title,tbl+'.'+why)};go()}
+    else openEnd(title,`${tbl} (бот-${BK[S.n].toLowerCase()}).${why}`)},900);
+}
+// Итог партии — и дальше только на главную (там видно начатые партии и «Новая партия»)
+function openEnd(title,text){
+  DLGS.forEach(id=>{$(id).hidden=true});if(BNEW.isOpen())$('nDlg').hidden=true;
+  $('eT').textContent=title;$('eP').textContent=text;$('eVs').hidden=true;$('eDlg').hidden=false;
+  // в сетевой партии — счёт встреч с каждым её участником
+  if(NET&&S&&S.keys){const keys=S.keys;BNET.done().then(rows=>{if(!S||S.keys!==keys)return;
+    const opp=BNET.h2h(rows).filter(o=>keys.includes(o.key));
+    if(opp.length){$('eVs').innerHTML='Счёт встреч: '+opp.map(o=>`${esc(o.name)} — вы <b>${o.w} : ${o.l}</b>`).join(', ');$('eVs').hidden=false}}).catch(()=>{})}
 }
 
 // ---------- ход человека ----------
@@ -378,11 +396,11 @@ $('pH2h').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.bot){const n=+b.dataset.bot,r=summary(games(P.cur))['bukvograd:'+n];openVs({bot:true,name:'Бот-'+BK[n].toLowerCase(),games:r.games,wins:r.wins});return}
   const o=H2H.find(x=>x.key===b.dataset.k);if(o)openVs(o)};
 
-// Экран «Новая партия» (bukvo-new.js). Если партии на экране нет и его закрыли — на главную
+// Экран «Новая партия» (bukvo-new.js). Если начатой партии на экране нет и его закрыли — на главную
 function openNew(w){
   DLGS.forEach(id=>{$(id).hidden=true});
   if(S&&!NET)save(); // экран смотрит на сохранённую партию с ботом — предупредить, если она не доиграна
-  BNEW.open({w,onBot:newGame,onNet:id=>{location.hash='g='+id},onClose:()=>{if(!S)toHub()}});
+  BNEW.open({w,onBot:newGame,onNet:id=>{location.hash='g='+id},onClose:()=>{if(!S||S.over)toHub()}});
 }
 // Окно «Партии»: начатые партии (сетевые и с ботом), новая партия, счёт встреч
 // Начатая партия с ботом — кнопкой в списке (из сетевой партии к ней можно вернуться)
@@ -392,19 +410,15 @@ function botEntry(){
   const n=B.sizeOf(sv.board);
   return`<button data-bot="1" class="${!NET?'cur':''}${sv.turn===0?' my':''}"><span>Бот-${BK[sv.n].toLowerCase()}${n!==15?` · ${n}×${n}`:''}</span><small>${sv.turn===0?'ваш ход':'ход бота'} · ${sv.score.join(' : ')}</small></button>`;
 }
-async function openParties(title,text){
-  $('pT').textContent=title||'Партии';
+async function openParties(){
   $('pEnd').hidden=!(S&&!S.over&&ME>=0);endArm=0;$('pEnd').textContent='Завершить эту партию';
-  $('pVs').hidden=true;
-  const head=text?`<p>${esc(text)}</p>`:'';
-  $('pNets').innerHTML=head+botEntry()+'<p>Загружаю…</p>';
+  $('pNets').innerHTML=botEntry()+'<p>Загружаю…</p>';
   $('pH2h').innerHTML=botLines()||'<p>Загружаю…</p>';
   $('pDlg').hidden=false;
   BNET.done().then(rows=>{
     H2H=BNET.h2h(rows);
     $('pH2h').innerHTML=(H2H.map(h2hLine).join('')+botLines())||'<p>Сыгранных партий пока нет.</p>';
     // в конце сетевой партии — счёт встреч с каждым её участником
-    if(text&&NET&&S){const opp=H2H.filter(o=>S.keys.includes(o.key));if(opp.length){$('pVs').innerHTML=`Счёт встреч: ${opp.map(o=>`с ${esc(o.name)} — <b>${o.w} : ${o.l}</b>`).join(', ')}`;$('pVs').hidden=false}}
   }).catch(()=>{$('pH2h').innerHTML=botLines()+'<p>Нет связи с сервером — счёт встреч с друзьями не загрузился.</p>'});
   let html='',err='';
   try{
@@ -415,7 +429,7 @@ async function openParties(title,text){
       return`<button data-id="${r.id}" class="${my?'my':''}${NET&&NET.id===r.id?' cur':''}"><span>с ${esc(BNET.others(r).join(', '))}</span><small>${esc(BNET.whose(r))} · ${(r.score||[]).join(' : ')}</small></button>`}).join('');
   }catch(_){err='<p>Нет связи с сервером — сетевые партии не загрузились.</p>'}
   const bot=botEntry();
-  $('pNets').innerHTML=head+html+bot+(err||(!html&&!bot?'<p>Начатых партий нет.</p>':''));
+  $('pNets').innerHTML=html+bot+(err||(!html&&!bot?'<p>Начатых партий нет.</p>':''));
 }
 $('pNets').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -424,6 +438,8 @@ $('pNets').onclick=e=>{
   else if(b.dataset.bot&&NET){leaveNet();restoreBot()}
 };
 $('pNew').onclick=()=>openNew();
+$('eGo').onclick=$('eX').onclick=toHub;
+$('eDlg').addEventListener('click',e=>{if(e.target.id==='eDlg')toHub()});
 $('pHub').onclick=toHub;
 // Завершить досрочно (по сети и с ботом) — завершившему поражение
 $('pEnd').onclick=()=>{
@@ -619,6 +635,7 @@ $('score').onclick=openLog;
 
 addEventListener('keydown',e=>{
   if(BNEW.isOpen())return;
+  if(!$('eDlg').hidden){if(e.key==='Escape'||e.key==='Enter')toHub();return}
   if(DLGS.some(id=>!$(id).hidden)){if(e.key==='Escape')DLGS.forEach(id=>{$(id).hidden=true});return}
   if(overlayKey(e))return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -635,8 +652,8 @@ function restore(sv){
   if(sv&&sv.S&&valid(sv.S)&&!sv.S.over){S=sv.S;ME=0;pend=[];sel=null;note='';draw();if(S.turn===1)botSoon();return true}
   return false;
 }
-// Начатая партия с ботом, а если её нет — экран «Новая партия» (сама игра партий не заводит)
-function restoreBot(){if(restore(load()))return true;S=null;ME=0;draw();openNew();return false}
+// Начатая партия с ботом, а если её нет — на главную (сама игра партий не заводит)
+function restoreBot(){if(restore(load()))return true;S=null;toHub();return false}
 setInterval(()=>{if(S&&!NET&&!S.over&&!document.hidden&&D){S.time++;if(S.time%15===0)save()}},1000);
 
 build();layout();
