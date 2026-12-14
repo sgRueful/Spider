@@ -15,7 +15,7 @@ const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
 const ML={1:{name:'Новичок',w:9,h:9,m:10},2:{name:'Любитель',w:16,h:16,m:40},4:{name:'Профи',w:30,h:16,m:99}};
 // «Сокобан»: наборы уровней (номер набора — в поле suits), в каждом SK_N уровней; рекорд — самый дальний пройденный уровень
 const SKS={1:'Разминка',2:'Склад',4:'Мастер'},SK_N=20;
-// «Буквоград»: в suits — уровень бота, в score — очки игрока
+// «Буквоград»: в suits — уровень бота (3 — партия с друзьями по сети), в score — очки игрока
 const BK={1:'Новичок',2:'Знаток',4:'Мастер'};
 const VARIANTS=[
   {k:'spider:4',game:'spider',suits:4,label:'Паук · 4 масти',short:'Паук 4'},
@@ -24,7 +24,8 @@ const VARIANTS=[
   {k:'freecell:4',game:'freecell',suits:4,label:'FreeCell',short:'FreeCell'},
   ...[1,2,4].map(n=>({k:'mines:'+n,game:'mines',suits:n,label:'Сапёр · '+ML[n].name,short:'Сапёр · '+ML[n].name.toLowerCase()})),
   ...[1,2,4].map(n=>({k:'sokoban:'+n,game:'sokoban',suits:n,label:'Сокобан · '+SKS[n],short:'Сокобан · '+SKS[n].toLowerCase()})),
-  ...[1,2,4].map(n=>({k:'bukvograd:'+n,game:'bukvograd',suits:n,label:'Буквоград · бот-'+BK[n].toLowerCase(),short:'Буквоград · '+BK[n].toLowerCase()}))
+  ...[1,2,4].map(n=>({k:'bukvograd:'+n,game:'bukvograd',suits:n,label:'Буквоград · бот-'+BK[n].toLowerCase(),short:'Буквоград · '+BK[n].toLowerCase()})),
+  {k:'bukvograd:3',game:'bukvograd',suits:3,label:'Буквоград · с друзьями',short:'Буквоград · друзья'}
 ];
 // Чем меряется рекорд: score — больше очков, moves — меньше ходов, time — быстрее, level — дальше пройденный уровень (score)
 const BEST={spider:'score',freecell:'moves',mines:'time',sokoban:'level',bukvograd:'score'};
@@ -222,11 +223,12 @@ bukvograd:{t:'Буквоград',h:`<p class="lead">Составляйте сл
 <li>После хода буквы добираются из мешка до 7. Вместо хода можно <b>обменять</b> буквы (пока в мешке не меньше 7) или сказать <b>пас</b>.</li>
 <li>Партия кончается, когда мешок пуст и у кого-то кончились буквы, или после 4 пропущенных ходов подряд. Оставшиеся буквы вычитаются из очков, а тому, кто выложил все, их цена прибавляется.</li>
 <li>Бот бывает трёх уровней: новичок, знаток и мастер.</li>
+<li><b>С друзьями по сети</b> — от 2 до 4 игроков, каждый на своём телефоне. Соперников выбирают из общего списка игроков. Ходить можно когда удобно: партия ждёт, а на главном экране видно, где ваш ход. Любой участник может завершить партию досрочно.</li>
 <li>Словарь: <b>OpenCorpora</b> (opencorpora.org), лицензия CC BY-SA 3.0.</li>
 </ul>`,ctl:`<li><b>Нажмите</b> букву внизу, потом клетку на поле — или перетащите букву пальцем.</li>
 <li>Нажатие на свою букву на поле возвращает её. Стрелка слева от букв возвращает все, кнопка справа — перемешивает.</li>
 <li>Над буквами видно, какие слова получились и сколько очков принесут. <b>Ход</b> (или Enter) — подтвердить.</li>
-<li>Нажатие на счёт вверху показывает все ходы партии.</li>`}};
+<li>Нажатие на счёт вверху показывает все ходы партии. <b>Партии</b> — сетевые партии, новая с друзьями или с ботом.</li>`}};
 function openRules(){
   const r=RULES[HK.game];if(!r)return;
   if(!$('rules')){
@@ -407,6 +409,9 @@ function mountUI(hooks){
     </div></div>
     <div class="grp" data-sec="friends"><h4>Буквоград — против бота</h4><div class="lv">
       ${[1,2,4].map(n=>`<button data-g="bukvograd" data-s="${n}"><b class="sz">${'★'.repeat(n===4?3:n)}</b><span>${BK[n]}</span><small></small></button>`).join('')}
+    </div></div>
+    <div class="grp" data-sec="friends"><div class="lv one">
+      <button data-g="bukvograd" data-s="3"><span>С друзьями по сети</span><small></small></button>
     </div></div>
     <button id="dMenu">На главный экран</button>
   </div>

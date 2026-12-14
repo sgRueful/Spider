@@ -1,4 +1,4 @@
--- Таблицы для статистики игр («Паук», FreeCell, «Сапёр», «Сокобан»).
+-- Таблицы для статистики игр («Паук», FreeCell, «Сапёр», «Сокобан», «Буквоград») и сетевых партий «Буквограда».
 -- Скрипт можно выполнять повторно: данные он не трогает, только дополняет таблицы.
 -- Вставить целиком в Supabase: SQL Editor → New query → Run.
 -- Игра может только добавлять игроков и партии и читать статистику;
@@ -22,12 +22,15 @@ create table if not exists public.games (
   created_at timestamptz not null default now()
 );
 
--- Какая игра: spider, freecell, mines или sokoban (у старых записей — spider).
+-- Какая игра: spider, freecell, mines, sokoban или bukvograd (у старых записей — spider).
 -- У «Сапёра» в suits хранится уровень: 1 — новичок, 2 — любитель, 4 — профи.
 -- У «Сокобана» в suits — набор уровней (1, 2, 4), в score — номер пройденного уровня.
+-- У «Буквограда» в suits — уровень бота (1, 2, 4) или 3 — партия с друзьями по сети, в score — очки игрока.
 alter table public.games add column if not exists game text not null default 'spider';
 alter table public.games drop constraint if exists games_game_check;
-alter table public.games add constraint games_game_check check (game in ('spider', 'freecell', 'mines', 'sokoban'));
+alter table public.games add constraint games_game_check check (game in ('spider', 'freecell', 'mines', 'sokoban', 'bukvograd'));
+alter table public.games drop constraint if exists games_suits_check;
+alter table public.games add constraint games_suits_check check (suits in (1, 2, 3, 4));
 
 create index if not exists games_player_idx on public.games (player_id);
 
@@ -74,3 +77,44 @@ group by c.player_id, c.name, g.game, g.suits;
 
 grant select, insert on public.players, public.games to anon;
 grant select on public.stats to anon;
+
+-- «Буквоград» по сети: одна строка — одна партия. В state — всё состояние партии (поле, мешок, буквы игроков,
+-- очки, журнал ходов), в keys — имена участников в нижнем регистре (по ним игрок находит свои партии).
+-- Создать партию можно напрямую, а менять — только через функцию bg_move: она пропускает ход, только если
+-- партию с тех пор никто не менял (ver совпадает), и не трогает законченные партии.
+create table if not exists public.bg_games (
+  id uuid primary key,
+  players uuid[] not null,
+  names text[] not null check (cardinality(names) between 2 and 4),
+  keys text[] not null check (cardinality(keys) between 2 and 4),
+  state jsonb not null check (pg_column_size(state) < 200000),
+  turn smallint not null default 0,
+  ver integer not null default 0,
+  over boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists bg_games_keys_idx on public.bg_games using gin (keys);
+
+alter table public.bg_games enable row level security;
+drop policy if exists "read bg_games" on public.bg_games;
+drop policy if exists "add bg_games" on public.bg_games;
+create policy "read bg_games" on public.bg_games for select to anon using (true);
+create policy "add bg_games" on public.bg_games for insert to anon with check (ver = 0 and not over);
+
+create or replace function public.bg_move(gid uuid, from_ver integer, new_state jsonb, new_turn smallint, is_over boolean)
+returns integer language plpgsql security definer set search_path = public as $$
+declare v integer;
+begin
+  if pg_column_size(new_state) >= 200000 then raise exception 'state too big' using errcode = '22001'; end if;
+  update public.bg_games
+     set state = new_state, turn = new_turn, over = is_over, ver = ver + 1, updated_at = now()
+   where id = gid and ver = from_ver and not over
+  returning ver into v;
+  -- PT409: PostgREST отвечает кодом 409 (код 40001 он принял бы за сбой и стал бы повторять)
+  if v is null then raise exception 'conflict' using errcode = 'PT409'; end if;
+  return v;
+end $$;
+revoke all on function public.bg_move(uuid, integer, jsonb, smallint, boolean) from public;
+grant execute on function public.bg_move(uuid, integer, jsonb, smallint, boolean) to anon;
+grant select, insert on public.bg_games to anon;

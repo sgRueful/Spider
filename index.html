@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=25">
+<link rel="stylesheet" href="common.css?v=26">
 <style>
 body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar))}
 .hub header{background:none;width:100%;max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
@@ -38,6 +38,11 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 .bw{display:grid;place-content:center;grid-template-columns:repeat(7,28px);grid-auto-rows:28px;gap:2px}
 .bw i{border-radius:6px;background:rgba(255,255,255,.07);display:grid;place-items:center;font:800 16px/1 system-ui,sans-serif;font-style:normal}
 .bw i.a{background:#5d9cbf}.bw i.b{background:#2f6ea3}.bw i.c{background:#c77a8c}.bw i.d{background:#b8432f}
+.nets{display:grid;gap:6px}
+.nets button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;padding:6px 12px}
+.nets button small{color:var(--mute);font-size:13px;white-space:nowrap}
+.nets button.my{border-color:var(--acc);background:var(--accs)}
+.nets button.my small{color:var(--ink)}
 .bw i.t{background:linear-gradient(180deg,#fbf0d6,#ead3a6);color:#3b2412;box-shadow:inset 0 -2px 0 rgba(120,80,30,.35),0 1px 2px rgba(0,0,0,.45)}
 .mf .n1{color:#86c8ff}.mf .n2{color:#8fe3a0}.mf .n3{color:#ffad86}
 .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
@@ -117,9 +122,11 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <article class="tile">
       <div class="art bw" id="aBk"></div>
       <h2>Буквоград</h2>
-      <p class="desc">Составляйте слова из букв на поле 15×15 и набирайте очки. Пока — против бота трёх уровней.</p>
+      <p class="desc">Составляйте слова из букв на поле 15×15 и набирайте очки. С друзьями по сети — каждый на своём телефоне — или с ботом.</p>
       <p class="st" id="sBk"></p>
       <div class="acts">
+        <div class="nets" id="bkNets"></div>
+        <button id="nBkF">Новая партия с друзьями</button>
         <button class="go" id="cBk" hidden>Продолжить</button>
         <p class="cap">Новая партия с ботом</p>
         <div class="lvls" id="nBk"><button data-s="1">Новичок</button><button data-s="2">Знаток</button><button data-s="4">Мастер</button></div>
@@ -133,7 +140,8 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=25"></script>
+<script src="common.js?v=26"></script>
+<script src="bukvo-net.js?v=2"></script>
 <script>
 {
 // Картинки на плитках — настоящие карты из игры
@@ -197,6 +205,19 @@ $('nFc').onclick=()=>go('freecell',4);
 $('cMn').onclick=()=>go('mines');
 $('cSk').onclick=()=>go('sokoban');
 $('cBk').onclick=()=>go('bukvograd');
+$('nBkF').onclick=()=>{location.href='bukvograd.html#friends'};
+// Сетевые партии игрока: где ваш ход — сверху и цветом. Законченные сразу попадают в статистику.
+let netT=0;
+async function nets(){
+  const pid=P.cur;if(!curP()){$('bkNets').innerHTML='';return}
+  try{
+    const rows=await BNET.mine(20);if(P.cur!==pid)return;
+    rows.filter(r=>r.over).forEach(r=>BNET.record(Object.assign(r,{secs:BNET.secs(r)})));
+    const k=BNET.key(),act=rows.filter(r=>!r.over).map(r=>({r,my:r.turn===r.keys.indexOf(k)})).sort((a,b)=>b.my-a.my).slice(0,6);
+    $('bkNets').innerHTML=act.map(({r,my})=>`<button data-id="${r.id}" class="${my?'my':''}"><span>с ${esc(BNET.others(r).join(', '))}</span><small>${esc(BNET.whose(r))} · ${(r.score||[]).join(' : ')}</small></button>`).join('');
+  }catch(_){}
+}
+$('bkNets').onclick=e=>{const b=e.target.closest('button[data-id]');if(b)location.href='bukvograd.html#g='+b.dataset.id};
 document.querySelectorAll('#nBk button').forEach(b=>b.onclick=()=>{lsSet('bukvograd-level',+b.dataset.s);go('bukvograd',+b.dataset.s)});
 document.querySelectorAll('#nSk button').forEach(b=>b.onclick=()=>go('sokoban',+b.dataset.s));
 document.querySelectorAll('#nMn button').forEach(b=>b.onclick=()=>{lsSet(MNKEY,+b.dataset.s);go('mines',+b.dataset.s)});
@@ -209,13 +230,15 @@ mountUI({
   game:'hub',
   variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider'),mn=saved('mines');return l==='freecell'?'freecell:4':l==="mines"?"mines:"+(mn?mn.n:mnLevel()):l==='sokoban'?'sokoban:'+((saved('sokoban')||{}).set>0?saved('sokoban').set:1):l==='bukvograd'?'bukvograd:'+((saved('bukvograd')||{}).n||bkLevel()):'spider:'+(sp?sp.n:4)},
   save(){},
-  reload:draw,
+  reload(){draw();nets()},
   newGame(){},
   adopt:draw
 });
-draw();place();
+draw();place();nets();
+setInterval(()=>{if(!document.hidden)nets()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)nets()});
 const ro=new ResizeObserver(place);ro.observe($('aSp'));
-addEventListener('pageshow',draw);
+addEventListener('pageshow',()=>{draw();nets()});
 addEventListener('lookchange',place);
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

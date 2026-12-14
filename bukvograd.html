@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=25">
+<link rel="stylesheet" href="common.css?v=26">
 <style>
 main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 6px 8px}
 #grid{display:grid;grid-template-columns:repeat(15,var(--cs));grid-auto-rows:var(--cs);gap:1px;padding:3px;border-radius:10px;background:rgba(0,0,0,.28);box-shadow:inset 0 1px 3px rgba(0,0,0,.4);touch-action:none}
@@ -44,6 +44,19 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
 #bGo{background:var(--acc);color:var(--bar);border-color:transparent;font-weight:600}
 #bGo:disabled{background:rgba(255,255,255,.06);color:var(--ink);border-color:rgba(255,255,255,.16);font-weight:400}
 .stats b.me{color:var(--acc)}
+.stats span.tn{color:var(--ink)}.stats span.tn::before{content:'▸';color:var(--acc);margin-right:2px}
+.nets{display:grid;gap:6px;margin:0 0 6px}
+.nets button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;padding:6px 12px}
+.nets button small{color:var(--mute);font-size:13px;white-space:nowrap}
+.nets button.my{border-color:var(--acc);background:var(--accs)}
+.nets button.cur{box-shadow:0 0 0 1px var(--acc)}
+.nets p{margin:0;color:var(--mute);font-size:14px}
+#pDlg .lv{margin-bottom:8px}
+#pEnd{width:100%;margin-top:10px;color:#ffb3bd}
+#fList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 14px;max-height:45vh;overflow:auto}
+#fList button{min-height:46px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fList button.on{border-color:var(--acc);background:var(--accs)}
+#fGo{width:100%}
 #wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:16px;padding:20px}
 #wait[hidden]{display:none}
 .pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 14px}
@@ -67,7 +80,7 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
   <h1>Буквоград</h1>
   <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
   <span id="lvl"></span>
-  <div class="stats" id="score" role="button" tabindex="0" aria-label="Счёт и ходы"><span>Вы<b id="s0" class="me">0</b></span><span>Бот<b id="s1">0</b></span><span>Мешок<b id="bag">0</b></span></div>
+  <div class="stats" id="score" role="button" tabindex="0" aria-label="Счёт и ходы"></div>
 </header>
 <main id="board" aria-label="Поле">
   <div id="grid"></div>
@@ -80,7 +93,7 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
   <div id="wait">Загружаю словарь…</div>
 </main>
 <nav class="bk">
-  <button id="bNew">Новая</button>
+  <button id="bNew">Партии</button>
   <button id="bSwap">Обмен</button>
   <button id="bPass">Пас</button>
   <button id="bGo" disabled>Ход</button>
@@ -102,6 +115,28 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <div class="pick" id="lPick"></div>
   </div>
 </div>
+<div id="pDlg" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="pT">
+    <button class="x" data-close aria-label="Закрыть">×</button>
+    <h2 id="pT">Партии</h2>
+    <h4>С друзьями по сети</h4>
+    <div class="nets" id="pNets"></div>
+    <button class="go" id="pFr" style="width:100%">Новая партия с друзьями</button>
+    <h4>Новая партия с ботом</h4>
+    <div class="lv" id="pBot"></div>
+    <button id="pEnd" hidden>Завершить эту партию</button>
+    <button id="pHub" style="width:100%;margin-top:10px">На главный экран</button>
+  </div>
+</div>
+<div id="fDlg" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="fT">
+    <button class="x" data-close aria-label="Закрыть">×</button>
+    <h2 id="fT">С друзьями</h2>
+    <p id="fP">Выберите от одного до трёх соперников. Первый ход — ваш.</p>
+    <div id="fList"></div>
+    <button id="fGo" class="go" disabled>Начать партию</button>
+  </div>
+</div>
 <div id="hDlg" class="ov" hidden>
   <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="hT2">
     <button class="x" data-close aria-label="Закрыть">×</button>
@@ -110,60 +145,89 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <button class="go" data-close style="width:100%">Закрыть</button>
   </div>
 </div>
-<script src="common.js?v=25"></script>
+<script src="common.js?v=26"></script>
 <script src="bukvo-engine.js?v=1"></script>
+<script src="bukvo-net.js?v=2"></script>
 <script>
 {
-// «Буквоград» против бота. Игрок 0 — человек, игрок 1 — бот (уровень S.n: 1 — новичок, 2 — знаток, 4 — мастер).
+// «Буквоград». Два вида партий:
+//  — с ботом: игрок 0 — человек, игрок 1 — бот (уровень S.n: 1 — новичок, 2 — знаток, 4 — мастер), хранится на телефоне;
+//  — по сети (NET): 2–4 игрока, состояние лежит в Supabase (bukvo-net.js), адрес партии — #g=номер.
+// Состояние S: board, bag, racks[], score[], mv[] (ходов у каждого), turn, passes, over, log[], last[].
 const G='bukvograd',B=BUKVO,N=B.N;
 const main=$('board'),grid=$('grid'),rackEl=$('rack');
-let D=null,S=null,pend=[],sel=null,drag=null,cells=[],botT=0,passArm=0;
+let D=null,S=null,NET=null,ME=0,pend=[],sel=null,drag=null,cells=[],botT=0,passArm=0,endArm=0,note='',pollT=0;
 
 const tileHtml=(l,b,cls)=>`<span class="t${b?' bl':''}${cls?' '+cls:''}">${l==='*'?'★':l}${b||l==='*'?'':`<i>${B.VAL[l]}</i>`}</span>`;
-const human=()=>S&&!S.over&&S.turn===0;
+const nP=()=>S.racks.length;
+const human=()=>!!S&&!S.over&&ME>=0&&S.turn===ME&&!(NET&&NET.outbox);
 const rackSum=r=>r.reduce((s,l)=>s+B.VAL[l],0);
+const who=p=>p===ME?'Вы':NET?S.names[p]:'Бот';
+const myRack=()=>ME>=0?S.racks[ME]:[];
+const words=ws=>ws.map(w=>w.w.toUpperCase()).join(', ');
 
-// ---------- партия ----------
+// ---------- партия с ботом ----------
 // done — партия доиграна; брошенная засчитывается как проигрыш
 function record(done){
-  if(!S||S.rec||!S.moves)return;
+  if(!S||NET||S.rec||!S.mv[0])return;
   S.rec=true;
-  recordGame({id:S.gid,player_id:S.pid||P.cur,game:G,suits:S.n,won:!!done&&S.score[0]>S.score[1],score:S.score[0],moves:S.moves,seconds:S.time});
+  recordGame({id:S.gid,player_id:S.pid||P.cur,game:G,suits:S.n,won:!!done&&S.score[0]>S.score[1],score:S.score[0],moves:S.mv[0],seconds:S.time});
+}
+function fresh(n){
+  const bag=B.newBag();
+  return{board:new Array(N*N).fill(null),bag,racks:Array.from({length:n},()=>bag.splice(0,B.C)),score:new Array(n).fill(0),mv:new Array(n).fill(0),
+    turn:0,passes:0,over:false,log:[],last:[]};
 }
 function newGame(n){
-  n=BK[n]?n:S?S.n:2;
-  if(S&&!S.over&&S.moves)record();
-  clearTimeout(botT);
-  const bag=B.newBag();
-  S={game:G,n,board:new Array(N*N).fill(null),bag,racks:[bag.splice(0,7),bag.splice(0,7)],score:[0,0],turn:Math.random()<.5?0:1,
-    passes:0,moves:0,time:0,over:false,log:[],last:[],gid:uid(),pid:P.cur};
+  if(n===3){openFriends();return}
+  n=BK[n]?n:2;
+  if(S&&!NET&&!S.over)record();
+  leaveNet();clearTimeout(botT);
+  S=Object.assign(fresh(2),{game:G,n,time:0,gid:uid(),pid:P.cur});
+  S.turn=Math.random()<.5?0:1;ME=0;
   lsSet('bukvograd-level',n);
-  pend=[];sel=null;
-  draw();save();
-  if(S.turn===1){say('Первым ходит бот');botSoon()}else say('Ваш ход: выложите слово через звезду в центре');
-}
-function fill(r){while(r.length<B.C&&S.bag.length)r.push(S.bag.pop())}
-function logMove(p,text,pts){S.log.push({p,text,pts})}
-// Ход завершён: проверить конец партии и передать ход
-function nextTurn(scored){
-  S.passes=scored?0:S.passes+1;
-  const r=S.racks[S.turn];
-  if(!S.bag.length&&!r.length){finish(S.turn);return}
-  if(S.passes>=4){finish(-1);return}
-  S.turn^=1;
+  pend=[];sel=null;note='';
   draw();save();
   if(S.turn===1)botSoon();
 }
-// out — кто выложил все фишки (-1 — партия кончилась пасами): остаток фишек вычитается, выложившему — прибавляется
+function fill(r){while(r.length<B.C&&S.bag.length)r.push(S.bag.pop())}
+function logMove(p,text,pts){S.log.push({p,text,pts})}
+// Ход сделан: проверить конец партии и передать ход дальше
+function nextTurn(scored){
+  S.passes=scored?0:S.passes+1;
+  const n=nP();
+  if(!S.bag.length&&!S.racks[S.turn].length)finish(S.turn);
+  else if(S.passes>=2*n)finish(-1);
+  else S.turn=(S.turn+1)%n;
+  changed();
+}
+// out — кто выложил все буквы (-1 — партия кончилась пасами): остатки вычитаются, выложившему — прибавляются
 function finish(out){
   const left=S.racks.map(rackSum);
-  for(let p=0;p<2;p++)S.score[p]-=left[p];
-  if(out>=0)S.score[out]+=left[out^1];
-  S.over=true;pend=[];sel=null;
-  record(true);draw();save();
-  const [a,b]=S.score,gid=S.gid;
-  const text=`Вы ${a} : ${b} бот (${BK[S.n].toLowerCase()}).`+(out<0?' Ходов не осталось.':'')+' Ещё партию?';
-  setTimeout(()=>{if(S.gid===gid)openDlg({won:a>b,title:a>b?'Победа!':a===b?'Ничья':'Бот выиграл',text,current:G+':'+S.n})},900);
+  left.forEach((v,p)=>{S.score[p]-=v});
+  if(out>=0)S.score[out]+=left.reduce((a,b)=>a+b,0);
+  S.over=true;S.end=out;
+}
+// После любого изменения: нарисовать, сохранить, отправить в сеть, дать ход боту
+function changed(){
+  pend=[];sel=null;note='';
+  draw();save();
+  if(NET)send();
+  if(S.over)over();
+  else if(!NET&&S.turn===1)botSoon();
+}
+function over(){
+  const sc=S.score,gid=NET?NET.id:S.gid;
+  if(!NET)record(true);
+  else if(!NET.outbox)netRecord();
+  if(ME<0)return;
+  const quit=S.end===-2?S.quit:null,best=Math.max(...sc.filter((_,p)=>p!==ME&&p!==quit)),me=sc[ME],won=NET?BNET.won(sc,ME,quit):me>best;
+  const tbl=sc.map((v,p)=>`${who(p)} ${v}`).join(' · ');
+  const why=S.end===-2?` ${S.quit===ME?'Вы завершили':S.names[S.quit]+' завершил(а)'} партию.`:S.end===-1?' Ходов не осталось.':'';
+  const title=won?'Победа!':quit===ME?'Партия завершена':me===best?'Ничья':NET?'Победа за соперником':'Бот выиграл';
+  setTimeout(()=>{if((NET?NET.id:S.gid)!==gid)return;
+    if(NET)openParties(title,tbl+'.'+why);
+    else openDlg({won,title,text:`${tbl} (бот-${BK[S.n].toLowerCase()}).${why} Ещё партию?`,current:G+':'+S.n})},900);
 }
 
 // ---------- ход человека ----------
@@ -174,62 +238,180 @@ function commit(){
   const e=check();
   if(!e.ok){say(`<span class="bad">${esc(e.err)}</span>`);return}
   const used=new Set(pend.map(p=>p.k));
-  for(const p of pend)S.board[p.i]={l:p.l,b:p.b,m:S.log.length+1};
-  S.racks[0]=S.racks[0].filter((_,k)=>!used.has(k));
-  S.score[0]+=e.score;S.moves++;S.last=pend.map(p=>p.i);
-  logMove(0,e.words.map(w=>w.w).join(', ')+(e.bingo?' · все 7 букв':''),e.score);
-  pend=[];sel=null;fill(S.racks[0]);
-  say(`Вы: <b>${esc(e.words.map(w=>w.w.toUpperCase()).join(', '))}</b> <span class="ok">+${e.score}</span>`+(e.bingo?` · бонус за 7 букв`:''));
+  for(const p of pend)S.board[p.i]={l:p.l,b:p.b};
+  S.racks[ME]=S.racks[ME].filter((_,k)=>!used.has(k));
+  S.score[ME]+=e.score;S.mv[ME]++;S.last=pend.map(p=>p.i);
+  logMove(ME,e.words.map(w=>w.w).join(', ')+(e.bingo?' · все 7 букв':''),e.score);
+  fill(S.racks[ME]);
   nextTurn(true);
 }
 function pass(){
   if(!human())return;
-  if(Date.now()-passArm>3000){passArm=Date.now();toast('Нажмите «Пас» ещё раз — и ход перейдёт к боту');return}
-  passArm=0;recall();S.moves++;logMove(0,'пас',0);say('Вы пропустили ход');nextTurn(false);
+  if(Date.now()-passArm>3000){passArm=Date.now();toast('Нажмите «Пас» ещё раз — и ход перейдёт дальше');return}
+  passArm=0;S.mv[ME]++;S.last=[];logMove(ME,'пас',0);nextTurn(false);
 }
 function openSwap(){
   if(!human())return;
-  if(S.bag.length<B.C){toast(`Обмен — только пока в мешке не меньше ${B.C} фишек`);return}
+  if(S.bag.length<B.C){toast(`Обмен — только пока в мешке не меньше ${B.C} букв`);return}
   recall();
   const pick=new Set();
-  $('xRack').innerHTML=S.racks[0].map((l,k)=>tileHtml(l,0).replace('<span',`<span data-k="${k}" role="button"`)).join('');
+  $('xRack').innerHTML=myRack().map((l,k)=>tileHtml(l,0).replace('<span',`<span data-k="${k}" role="button"`)).join('');
   $('xRack').onclick=e=>{const t=e.target.closest('.t');if(!t)return;const k=+t.dataset.k;pick.has(k)?pick.delete(k):pick.add(k);t.classList.toggle('on',pick.has(k));$('xGo').disabled=!pick.size;$('xGo').textContent=pick.size?`Обменять ${pick.size} ${plural(pick.size,'букву','буквы','букв')}`:'Обменять'};
   $('xGo').disabled=true;$('xGo').textContent='Обменять';
   $('xGo').onclick=()=>{
-    const r=S.racks[0],out=r.filter((_,k)=>pick.has(k));
-    S.racks[0]=r.filter((_,k)=>!pick.has(k));
-    S.bag.push(...out);shuffle(S.bag);fill(S.racks[0]);
-    $('xDlg').hidden=true;S.moves++;logMove(0,`обмен ${out.length} ${plural(out.length,'буквы','букв','букв')}`,0);
-    say(`Вы обменяли ${out.length} ${plural(out.length,'букву','буквы','букв')}`);nextTurn(false);
+    if(!human())return;
+    const r=S.racks[ME],out=r.filter((_,k)=>pick.has(k));
+    S.racks[ME]=r.filter((_,k)=>!pick.has(k));
+    S.bag.push(...out);shuffle(S.bag);fill(S.racks[ME]);
+    $('xDlg').hidden=true;S.mv[ME]++;S.last=[];logMove(ME,`обмен ${out.length} ${plural(out.length,'буквы','букв','букв')}`,0);
+    nextTurn(false);
   };
   $('xDlg').hidden=false;
 }
 
 // ---------- бот ----------
-function botSoon(){clearTimeout(botT);say('Бот думает…');botT=setTimeout(botTurn,700)}
+function botSoon(){clearTimeout(botT);note='Бот думает…';draw();botT=setTimeout(botTurn,700)}
 function botTurn(){
-  if(!S||S.over||S.turn!==1||!D)return;
+  if(!S||NET||S.over||S.turn!==1||!D)return;
   const r=S.racks[1],m=B.botMove(S.board,r,D,S.n);
+  S.mv[1]++;
   if(!m){
     // ходов нет: меняет буквы, если можно, иначе пас
-    if(S.bag.length>=B.C){const out=r.splice(0);S.bag.push(...out);shuffle(S.bag);fill(r);logMove(1,'обмен всех букв',0);say('Бот обменял буквы. Ваш ход')}
-    else{logMove(1,'пас',0);say('Бот пропустил ход. Ваш ход')}
+    S.last=[];
+    if(S.bag.length>=B.C){const out=r.splice(0);S.bag.push(...out);shuffle(S.bag);fill(r);logMove(1,'обмен всех букв',0)}
+    else logMove(1,'пас',0);
     nextTurn(false);return;
   }
-  for(const p of m.place){S.board[p.i]={l:p.l,b:p.b,m:S.log.length+1};const k=r.indexOf(p.b?'*':p.l);r.splice(k,1)}
+  for(const p of m.place){S.board[p.i]={l:p.l,b:p.b};r.splice(r.indexOf(p.b?'*':p.l),1)}
   S.score[1]+=m.score;S.last=m.place.map(p=>p.i);
-  const bingo=m.place.length===B.C;
-  logMove(1,m.words.map(w=>w.w).join(', ')+(bingo?' · все 7 букв':''),m.score);
+  logMove(1,m.words.map(w=>w.w).join(', ')+(m.place.length===B.C?' · все 7 букв':''),m.score);
   fill(r);
-  say(`Бот: <b>${esc(m.words.map(w=>w.w.toUpperCase()).join(', '))}</b> <span class="ok">+${m.score}</span>`);
   nextTurn(true);
-  S.last.forEach(i=>{const t=cells[i].querySelector('.t');if(t)t.classList.add('pop')});
+  pop();
 }
+function pop(){S.last.forEach(i=>{const t=cells[i].querySelector('.t');if(t)t.classList.add('pop')})}
+
+// ---------- по сети ----------
+const NKEY=id=>'bukvonet-v1:'+id;
+function leaveNet(){if(NET){saveNet();NET=null}clearInterval(pollT);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
+function meIn(){ME=S&&S.keys?S.keys.indexOf(BNET.key()):-1}
+function saveNet(){if(NET&&S)lsSet(NKEY(NET.id),{S,ver:NET.ver,outbox:NET.outbox||null})}
+async function openNet(id){
+  if(NET&&NET.id===id)return;
+  if(S&&!NET)save();
+  clearTimeout(botT);clearInterval(pollT);
+  NET={id,ver:-1,outbox:null};pend=[];sel=null;note='';
+  const c=lsGet(NKEY(id),null);
+  if(c&&c.S){S=c.S;NET.ver=c.ver;NET.outbox=c.outbox;meIn();draw()}
+  else{S=null;$('wait').hidden=false;$('wait').textContent='Загружаю партию…'}
+  try{await refresh(true)}catch(_){if(!S){$('wait').innerHTML='Не удалось загрузить партию — нужен интернет.<br><button id="wRe" style="margin-top:12px">Ещё раз</button>';$('wRe').onclick=()=>{NET=null;openNet(id)};return}}
+  $('wait').hidden=true;
+  if(NET&&NET.id===id){flush();pollT=setInterval(poll,4000)}
+}
+// Взять партию с сервера. force — даже если номер версии тот же
+async function refresh(force){
+  const id=NET.id,row=await BNET.get(id);
+  if(!NET||NET.id!==id)return;
+  if(!row){if(!S)throw new Error('нет такой партии');return}
+  if(NET.outbox&&row.ver<=NET.outbox.from)return; // наш ход ещё не дошёл — не затираем его
+  if(!force&&row.ver===NET.ver)return;
+  const was=S?S.log.length:-1,myTurn=human();
+  S=row.state;NET.ver=row.ver;NET.outbox=null;meIn();
+  if(myTurn&&!human())pend=[];
+  draw();saveNet();
+  if(was>=0&&S.log.length>was){pop();if(human()){toast('Ваш ход!');try{navigator.vibrate&&navigator.vibrate(60)}catch(_){}}}
+  if(S.over&&was>=0&&S.log.length>was)over();
+  else if(S.over)netRecord();
+}
+async function poll(){
+  if(!NET||document.hidden||NET.outbox||NET.busy)return;
+  try{const v=await BNET.ver(NET.id);if(NET&&v!=null&&v!==NET.ver)await refresh()}catch(_){}
+}
+// Отправить свой ход. Без связи — ход ждёт и уходит, как только появится интернет
+function send(){NET.outbox={from:NET.ver,state:JSON.parse(JSON.stringify(S))};saveNet();flush()}
+async function flush(){
+  if(!NET||!NET.outbox||NET.busy)return;
+  const id=NET.id,ob=NET.outbox;NET.busy=true;
+  try{
+    await BNET.move(id,ob.from,ob.state);
+    if(NET&&NET.id===id){NET.ver=ob.from+1;NET.outbox=null;saveNet();draw();if(S.over)netRecord()}
+  }catch(e){
+    if(NET&&NET.id===id&&BNET.conflict(e)){NET.outbox=null;toast('Партия изменилась — показываю, как она выглядит сейчас');try{await refresh(true)}catch(_){}}
+    else if(NET&&NET.id===id){toast('Нет связи — ход отправится, как только появится интернет');draw()}
+  }
+  if(NET&&NET.id===id)NET.busy=false;
+}
+function netRecord(){if(NET&&S&&S.over)BNET.record({over:true,keys:S.keys,score:S.score,mv:S.mv,rec:S.rec,end:S.end,quit:S.quit,secs:(Date.now()-(S.t0||Date.now()))/1000})}
+addEventListener('online',()=>{if(NET)flush()});
+setInterval(()=>{if(NET&&NET.outbox&&!NET.busy&&!document.hidden)flush()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NET)poll()});
+
+// Новая партия с друзьями: соперники — из общего списка игроков
+async function openFriends(){
+  const me=curP();if(!me){toast('Сначала введите своё имя');return}
+  $('pDlg').hidden=true;$('fDlg').hidden=false;
+  const pick=new Map();
+  $('fList').innerHTML='';$('fGo').disabled=true;$('fP').textContent='Загружаю список игроков…';
+  let all;
+  try{await sync();all=[...(await serverPlayers(0,true)).values()]}
+  catch(_){$('fP').textContent='Нет связи с сервером. Для игры с друзьями нужен интернет.';return}
+  const mine=BNET.key(me),list=all.filter(p=>nameKey(p.name)!==mine).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  $('fP').textContent=list.length?'Выберите от одного до трёх соперников. Первый ход — ваш.':'Других игроков пока нет. Пусть друг откроет игру у себя на телефоне и введёт своё имя — он появится в этом списке.';
+  $('fList').innerHTML=list.map((p,k)=>`<button data-k="${k}">${esc(p.name)}</button>`).join('');
+  $('fList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=list[+b.dataset.k];
+    if(pick.has(p.id))pick.delete(p.id);else{if(pick.size>=3){toast('Не больше трёх соперников');return}pick.set(p.id,p)}
+    b.classList.toggle('on',pick.has(p.id));$('fGo').disabled=!pick.size;
+    $('fGo').textContent=pick.size?`Начать: вы и ${[...pick.values()].map(x=>x.name).join(', ')}`:'Начать партию'};
+  $('fGo').onclick=async()=>{
+    const ps=[{id:realId(me.id),name:me.name},...pick.values()];
+    const st=Object.assign(fresh(ps.length),{v:1,names:ps.map(p=>p.name),keys:ps.map(p=>nameKey(p.name)),t0:Date.now()});
+    st.rec=Object.fromEntries(st.keys.map(k=>[k,uid()]));
+    const id=uid();$('fGo').disabled=true;
+    try{await BNET.create({id,players:ps.map(p=>p.id),names:st.names,keys:st.keys,state:st,turn:0,ver:0,over:false})}
+    catch(e){$('fGo').disabled=false;toast(e.status===404||e.status===400?'В Supabase нет таблицы партий — нужно выполнить supabase.sql':'Нет связи — партия не создана');return}
+    $('fDlg').hidden=true;location.hash='g='+id;
+  };
+}
+// Окно «Партии»: сетевые партии, новая с друзьями, новая с ботом
+async function openParties(title,text){
+  $('pT').textContent=title||'Партии';
+  $('pBot').innerHTML=[1,2,4].map(n=>`<button data-s="${n}"><b class="sz">${'★'.repeat(n===4?3:n)}</b><span>${BK[n]}</span><small></small></button>`).join('');
+  const st=summary(games(P.cur));
+  $('pBot').querySelectorAll('button').forEach(b=>{const r=st['bukvograd:'+b.dataset.s];b.querySelector('small').textContent=r.wins?`побед ${r.wins}`:'побед пока нет';b.classList.toggle('sel',!NET&&S&&S.n===+b.dataset.s)});
+  $('pEnd').hidden=!(NET&&S&&!S.over&&ME>=0);
+  $('pNets').innerHTML=text?`<p>${esc(text)}</p>`:'<p>Загружаю…</p>';
+  $('pDlg').hidden=false;
+  try{
+    const rows=await BNET.mine(20);
+    rows.filter(r=>r.over).forEach(r=>BNET.record(Object.assign(r,{secs:BNET.secs(r)})));
+    const act=rows.filter(r=>!r.over).sort((a,b)=>(b.turn===b.keys.indexOf(BNET.key()))-(a.turn===a.keys.indexOf(BNET.key())));
+    const html=act.map(r=>{const my=r.turn===r.keys.indexOf(BNET.key());
+      return`<button data-id="${r.id}" class="${my?'my':''}${NET&&NET.id===r.id?' cur':''}"><span>${esc(BNET.others(r).join(', '))}</span><small>${esc(BNET.whose(r))} · ${(r.score||[]).join(' : ')}</small></button>`}).join('');
+    $('pNets').innerHTML=(text?`<p>${esc(text)}</p>`:'')+(html||'<p>Сетевых партий пока нет.</p>');
+  }catch(_){$('pNets').innerHTML=(text?`<p>${esc(text)}</p>`:'')+'<p>Нет связи с сервером.</p>'}
+}
+$('pNets').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b)return;$('pDlg').hidden=true;location.hash='g='+b.dataset.id};
+$('pBot').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('pDlg').hidden=true;newGame(+b.dataset.s)};
+$('pFr').onclick=openFriends;
+$('pHub').onclick=toHub;
+$('pEnd').onclick=()=>{
+  if(!NET||!S||S.over||ME<0)return;
+  if(Date.now()-endArm>3000){endArm=Date.now();$('pEnd').textContent='Точно завершить? Нажмите ещё раз';return}
+  endArm=0;$('pEnd').textContent='Завершить эту партию';$('pDlg').hidden=true;
+  recall();S.over=true;S.end=-2;S.quit=ME;logMove(ME,'завершил(а) партию',0);changed();
+};
+function route(){
+  const m=location.hash.match(/^#g=([0-9a-f-]{36})$/i);
+  if(m){openNet(m[1]);return true}
+  if(location.hash==='#friends'){history.replaceState(null,'',location.pathname+location.search);if(!S)restoreBot();openFriends();return true}
+  return false;
+}
+addEventListener('hashchange',()=>{if(D&&!route()&&NET){leaveNet();restoreBot()}});
 
 // ---------- выкладывание букв ----------
 function put(k,i,blankL){
   if(!human()||S.board[i]||pend.some(p=>p.i===i))return;
-  const l=S.racks[0][k];
+  const l=myRack()[k];
   if(l==='*'&&!blankL){askLetter(L=>put(k,i,L));return}
   pend=pend.filter(p=>p.k!==k);
   pend.push({k,i,l:l==='*'?blankL:l,b:l==='*'?1:0});
@@ -238,9 +420,9 @@ function put(k,i,blankL){
 function unput(i){pend=pend.filter(p=>p.i!==i);draw()}
 function recall(){if(pend.length){pend=[];sel=null;draw()}}
 function mix(){
-  if(!S||S.over)return;
-  const r=S.racks[0],perm=shuffle(r.map((_,k)=>k));
-  S.racks[0]=perm.map(k=>r[k]);
+  if(!S||S.over||ME<0)return;
+  const r=S.racks[ME],perm=shuffle(r.map((_,k)=>k));
+  S.racks[ME]=perm.map(k=>r[k]);
   pend.forEach(p=>{p.k=perm.indexOf(p.k)});sel=null;draw();save();
 }
 function askLetter(cb){
@@ -253,6 +435,18 @@ function askLetter(cb){
 function build(){
   grid.innerHTML='';cells=[];
   for(let i=0;i<N*N;i++){const d=document.createElement('div');d.dataset.i=i;grid.appendChild(d);cells.push(d)}
+}
+// Строка над буквами: что выложено сейчас, иначе — последний ход и чей ход
+function status(){
+  if(!S)return'';
+  if(NET&&NET.outbox)return'Ход ещё не отправлен — жду связи…';
+  if(note)return note;
+  const L=S.log[S.log.length-1];
+  let h=L?`${esc(who(L.p))}: <b>${esc(L.text.toUpperCase())}</b>${L.pts?` <span class="ok">+${L.pts}</span>`:''}`:'';
+  if(S.over)return h+(h?' · ':'')+'партия окончена';
+  if(ME<0)return h+(h?' · ':'')+`ход: ${esc(S.names[S.turn])}. Вы не участник этой партии.`;
+  if(S.turn===ME)return!L?'Ваш ход: выложите слово через звезду в центре':h+' · ваш ход';
+  return h+(h?' · ':'')+(NET?`ждём ход: ${esc(S.names[S.turn])}`:'ход бота');
 }
 function draw(){
   if(!S)return;
@@ -267,24 +461,23 @@ function draw(){
     const el=cells[i];if(el.className!==cls)el.className=cls;
     if(el.innerHTML!==html)el.innerHTML=html;
   }
-  const used=new Set(pend.map(p=>p.k)),r=S.racks[0];
+  const used=new Set(pend.map(p=>p.k)),r=myRack();
   rackEl.innerHTML=r.map((l,k)=>tileHtml(l,0,(used.has(k)?'used':'')+(sel===k?' sel':'')).replace('<span',`<span data-k="${k}"`)).join('');
-  $('s0').textContent=S.score[0];$('s1').textContent=S.score[1];$('bag').textContent=S.bag.length;
-  $('lvl').textContent='Бот · '+BK[S.n].toLowerCase();
+  $('score').innerHTML=S.score.map((v,p)=>`<span class="${p===S.turn&&!S.over?'tn':''}">${esc(String(who(p)).slice(0,9))}<b class="${p===ME?'me':''}">${v}</b></span>`).join('')+`<span>Мешок<b>${S.bag.length}</b></span>`;
+  $('lvl').textContent=NET?`По сети · ${nP()} ${plural(nP(),'игрок','игрока','игроков')}`:'Бот · '+BK[S.n].toLowerCase();
   const me=human();
   $('bSwap').disabled=!me;$('bPass').disabled=!me;
   const e=me?check():null;
   $('bGo').disabled=!(e&&e.ok);
   $('bGo').textContent=e&&e.ok?`Ход +${e.score}`:'Ход';
-  if(me&&pend.length){
-    say(e.ok?`<b>${esc(e.words.map(w=>w.w.toUpperCase()).join(', '))}</b> <span class="ok">+${e.score}</span>`+(e.bingo?' · бонус за 7 букв':''):`<span class="bad">${esc(e.err)}</span>`);
-  }else if(me&&S.msgWas)say(S.msgWas);
+  $('msg').innerHTML=me&&pend.length?(e.ok?`<b>${esc(words(e.words))}</b> <span class="ok">+${e.score}</span>`+(e.bingo?' · бонус за 7 букв':''):`<span class="bad">${esc(e.err)}</span>`):status();
+  document.title=NET&&human()?'Ваш ход — Буквоград':'Буквоград';
   updChip();
 }
-function say(h){$('msg').innerHTML=h;if(!pend.length&&S)S.msgWas=h}
+function say(h){$('msg').innerHTML=h}
 function layout(){
   const w=main.clientWidth-12,h=main.clientHeight-16;
-  // подставка: 7 фишек, две кнопки по бокам, зазоры
+  // подставка: 7 букв, две кнопки по бокам, зазоры
   const ts=Math.max(28,Math.min(52,Math.floor((w-132)/7)));
   main.style.setProperty('--ts',ts+'px');
   const cs=Math.max(16,Math.floor((Math.min(w,h-ts-10-22-16)-6-14)/N));
@@ -294,8 +487,10 @@ function layout(){
 // ---------- нажатия и перетаскивание ----------
 function cellAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#grid > div'):null}
 function down(e){
-  if(e.button>0||!human())return;
+  if(e.button>0||!S||ME<0)return;
   const rt=e.target.closest('#rack .t'),bt=e.target.closest('#grid > div');
+  // свои буквы можно двигать по подставке и не в свой ход
+  if(!human()){if(rt)drag={k:+rt.dataset.k,from:'rack',el:rt,x:e.clientX,y:e.clientY,pid:e.pointerId,on:false,g:null,only:true};return}
   let src=null;
   if(rt&&!rt.classList.contains('used'))src={k:+rt.dataset.k,from:'rack',el:rt};
   else if(bt&&pend.some(p=>p.i===+bt.dataset.i)){const p=pend.find(p=>p.i===+bt.dataset.i);src={k:p.k,from:'board',i:p.i,el:bt.querySelector('.t')}}
@@ -311,7 +506,7 @@ function move(e){
     drag.el.style.opacity='.3'}
   drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
   grid.querySelectorAll('.drop').forEach(c=>c.classList.remove('drop'));
-  const c=cellAt(e.clientX,e.clientY);if(c&&!S.board[+c.dataset.i])c.classList.add('drop');
+  const c=drag.only?null:cellAt(e.clientX,e.clientY);if(c&&!S.board[+c.dataset.i])c.classList.add('drop');
 }
 function up(e){
   if(!drag||e.pointerId!==drag.pid)return;
@@ -319,20 +514,21 @@ function up(e){
   grid.querySelectorAll('.drop').forEach(c=>c.classList.remove('drop'));
   if(d.g)d.g.remove();if(d.el)d.el.style.opacity='';
   if(!d.on){ // простое нажатие
+    if(d.only){toast(S.over?'Партия окончена':NET?'Сейчас ход: '+S.names[S.turn]:'Сейчас ход бота');return}
     if(d.from==='rack'){sel=sel===d.k?null:d.k;draw()}else unput(d.i);
     return;
   }
-  const c=cellAt(e.clientX,e.clientY);
+  const c=d.only?null:cellAt(e.clientX,e.clientY);
   if(c){const i=+c.dataset.i;if(!S.board[i]&&!pend.some(p=>p.i===i&&p.k!==d.k)){
     const old=pend.find(p=>p.k===d.k);
     if(old&&old.b){old.i=i;draw();return} // звёздочку переносим вместе с выбранной буквой
     put(d.k,i);return}}
   const r=document.elementFromPoint(e.clientX,e.clientY);
   if(r&&r.closest&&r.closest('#rackRow')){
-    // на подставку: вернуть; на другую фишку — поменять местами
+    // на подставку: вернуть; на другую букву — поменять местами
     const t=r.closest('#rack .t');
     if(d.from==='board')pend=pend.filter(p=>p.k!==d.k);
-    else if(t&&+t.dataset.k!==d.k){const a=d.k,b=+t.dataset.k,R=S.racks[0];[R[a],R[b]]=[R[b],R[a]];pend.forEach(p=>{p.k=p.k===a?b:p.k===b?a:p.k})}
+    else if(t&&+t.dataset.k!==d.k){const a=d.k,b=+t.dataset.k,R=S.racks[ME];[R[a],R[b]]=[R[b],R[a]];pend.forEach(p=>{p.k=p.k===a?b:p.k===b?a:p.k})}
     sel=null;draw();save();return;
   }
   draw();
@@ -348,18 +544,19 @@ $('bPass').onclick=pass;
 $('bSwap').onclick=openSwap;
 $('bBack').onclick=recall;
 $('bMix').onclick=mix;
-$('bNew').onclick=()=>openDlg({current:G+':'+(S?S.n:2)});
+$('bNew').onclick=()=>openParties();
+const DLGS=['xDlg','lDlg','hDlg','pDlg','fDlg'];
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.ov').hidden=true});
-['xDlg','lDlg','hDlg'].forEach(id=>$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).hidden=true}));
+DLGS.forEach(id=>$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).hidden=true}));
 function openLog(){
   if(!S)return;
-  $('log').innerHTML=S.log.length?S.log.map((m,k)=>`<li><span>${k+1}. ${m.p?'Бот':'Вы'}: ${esc(m.text.toUpperCase())}</span><span>${m.pts?'+'+m.pts:''}</span></li>`).join(''):'<li><span>Ходов ещё не было</span></li>';
+  $('log').innerHTML=S.log.length?S.log.map((m,k)=>`<li><span>${k+1}. ${esc(who(m.p))}: ${esc(m.text.toUpperCase())}</span><span>${m.pts?'+'+m.pts:''}</span></li>`).join(''):'<li><span>Ходов ещё не было</span></li>';
   $('hDlg').hidden=false;
 }
 $('score').onclick=openLog;
 
 addEventListener('keydown',e=>{
-  if(!$('xDlg').hidden||!$('lDlg').hidden||!$('hDlg').hidden){if(e.key==='Escape')['xDlg','lDlg','hDlg'].forEach(id=>$(id).hidden=true);return}
+  if(DLGS.some(id=>!$(id).hidden)){if(e.key==='Escape')DLGS.forEach(id=>{$(id).hidden=true});return}
   if(overlayKey(e))return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='Enter')commit();
@@ -367,33 +564,36 @@ addEventListener('keydown',e=>{
 });
 
 // ---------- сохранение ----------
-function save(){if(S)lsSet(saveKey(G),{S})}
+function save(){if(!S)return;if(NET)saveNet();else lsSet(saveKey(G),{S})}
 function load(){return lsGet(saveKey(G),null)}
-function valid(s){try{return s.game===G&&BK[s.n]&&s.board.length===N*N&&s.racks.length===2&&Array.isArray(s.bag)}catch(_){return false}}
+function valid(s){try{return s.game===G&&BK[s.n]&&s.board.length===N*N&&s.racks.length===2&&Array.isArray(s.bag)&&Array.isArray(s.mv)}catch(_){return false}}
 function restore(sv){
-  if(sv&&sv.S&&valid(sv.S)&&!sv.S.over){S=sv.S;pend=[];sel=null;draw();say(S.msgWas||'');if(S.turn===1)botSoon();return true}
+  if(sv&&sv.S&&!sv.S.mv&&Array.isArray(sv.S.racks))sv.S.mv=[sv.S.moves||0,0]; // партии первой версии
+  if(sv&&sv.S&&valid(sv.S)&&!sv.S.over){S=sv.S;ME=0;pend=[];sel=null;note='';draw();if(S.turn===1)botSoon();return true}
   return false;
 }
-setInterval(()=>{if(S&&!S.over&&!document.hidden&&D){S.time++;if(S.time%15===0)save()}},1000);
+function restoreBot(){if(!restore(load()))newGame(lsGet('bukvograd-level',2))}
+setInterval(()=>{if(S&&!NET&&!S.over&&!document.hidden&&D){S.time++;if(S.time%15===0)save()}},1000);
 
 build();layout();
 new ResizeObserver(layout).observe(main);
 applyLook();
 mountUI({
   game:G,
-  variant:()=>G+':'+(S?S.n:2),
+  variant:()=>G+':'+(NET?3:S?S.n:2),
   save,
-  reload(){S=null;if(!restore(load()))newGame(lsGet('bukvograd-level',2))},
+  reload(){if(NET){meIn();pend=[];sel=null;draw()}else{S=null;restoreBot()}},
   newGame,
-  adopt(pid){if(S){S.pid=pid;save();try{localStorage.removeItem(SAVEKEYS[G])}catch(_){}}updChip()}
+  adopt(pid){if(S&&!NET){S.pid=pid;save();try{localStorage.removeItem(SAVEKEYS[G])}catch(_){}}if(NET){meIn();draw()}updChip()}
 });
 // Словарь грузится один раз; потом лежит в кэше приложения и работает без интернета
 function loadDict(){
   $('wait').hidden=false;$('wait').textContent='Загружаю словарь…';
   fetch('bukvograd-words.txt?v=1').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
     D=new B.Dict(t);$('wait').hidden=true;
-    const fresh=takeNewHash();
-    if(fresh||!restore(load()))newGame(fresh||lsGet('bukvograd-level',2));
+    if(route())return;
+    const n=takeNewHash();
+    if(n)newGame(n);else restoreBot();
   }).catch(()=>{$('wait').innerHTML='Не удалось загрузить словарь — нужен интернет при первом запуске.<br><button id="wRe" style="margin-top:12px">Ещё раз</button>';$('wRe').onclick=loadDict});
 }
 loadDict();
