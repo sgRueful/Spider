@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Буквоград</title>
+<meta name="description" content="Буквоград: составляйте слова из букв на поле 15×15 и набирайте очки. Игра с ботом работает без интернета.">
+<meta name="theme-color" content="#26080f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="common.css?v=25">
+<style>
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 6px 8px}
+#grid{display:grid;grid-template-columns:repeat(15,var(--cs));grid-auto-rows:var(--cs);gap:1px;padding:3px;border-radius:10px;background:rgba(0,0,0,.28);box-shadow:inset 0 1px 3px rgba(0,0,0,.4);touch-action:none}
+.q{position:relative;border-radius:calc(var(--cs)*.16);background:rgba(255,255,255,.07);display:grid;place-items:center;font-weight:800;font-size:calc(var(--cs)*.36);line-height:1;color:rgba(255,255,255,.75);overflow:hidden}
+.q.W3{background:#b8432f}.q.W2{background:#c77a8c}.q.L3{background:#2f6ea3}.q.L2{background:#5d9cbf}
+.q.st{background:#c77a8c;font-size:calc(var(--cs)*.62);color:#fff3}
+.q.drop{box-shadow:inset 0 0 0 2px var(--acc)}
+/* фишка */
+.t{position:relative;display:grid;place-items:center;border-radius:16%;background:linear-gradient(180deg,#fbf0d6,#ead3a6);color:#3b2412;font-weight:800;line-height:1;text-transform:uppercase;
+  box-shadow:inset 0 -2px 0 rgba(120,80,30,.35),0 1px 2px rgba(0,0,0,.45);font-size:calc(var(--ts)*.58);width:var(--ts);height:var(--ts)}
+.t i{position:absolute;right:7%;bottom:5%;font-style:normal;font-size:calc(var(--ts)*.25);font-weight:700;opacity:.8}
+.t.bl{color:#8a5a2a}.t.bl::after{content:'';position:absolute;inset:12%;border:1px dashed rgba(120,80,30,.45);border-radius:14%}
+.q .t{--ts:var(--cs);position:absolute;inset:0;width:auto;height:auto;border-radius:calc(var(--cs)*.16)}
+.q .t.pd{background:linear-gradient(180deg,#fff7b8,#f2d36d);box-shadow:inset 0 0 0 2px #e0a800}
+.q .t.lm{box-shadow:inset 0 0 0 2px var(--acc),inset 0 -3px 0 rgba(120,80,30,.35)}
+.q .t.pop{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+#msg{min-height:22px;font-size:15px;color:var(--mute);text-align:center;max-width:100%;padding:0 6px;line-height:1.3}
+#msg b{color:var(--ink)}#msg .ok{color:#9fe3a8}#msg .bad{color:#ff9aa6}
+#rackRow{display:flex;align-items:center;gap:6px;max-width:100%}
+#rack{display:flex;gap:5px;padding:5px;border-radius:12px;background:rgba(0,0,0,.25);min-height:calc(var(--ts) + 10px);touch-action:none}
+#rack .t{cursor:grab;transition:transform .12s}
+#rack .t.sel{transform:translateY(-6px);box-shadow:0 0 0 3px var(--acc),0 4px 10px rgba(0,0,0,.5)}
+#rack .t.used{visibility:hidden}
+.rb{min-height:40px;width:40px;padding:0;display:grid;place-items:center;border-radius:10px}
+.rb svg{width:20px;height:20px}
+.ghost{position:fixed;left:0;top:0;z-index:4000;pointer-events:none;transform:translate(-50%,-60%) scale(1.15);opacity:.95}
+nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
+#bGo{background:var(--acc);color:var(--bar);border-color:transparent;font-weight:600}
+#bGo:disabled{background:rgba(255,255,255,.06);color:var(--ink);border-color:rgba(255,255,255,.16);font-weight:400}
+.stats b.me{color:var(--acc)}
+#wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:16px;padding:20px}
+#wait[hidden]{display:none}
+.pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 14px}
+.pick button{min-height:44px;padding:0;font-size:20px;font-weight:700;text-transform:uppercase}
+.pick button.on{border-color:var(--acc);background:var(--accs)}
+#xRack .t{--ts:36px;cursor:pointer;margin:0}
+#xRack{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0 16px}
+#xRack .t.on{box-shadow:0 0 0 3px var(--acc);transform:translateY(-4px)}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:4px 0 10px;font-size:14px}
+.legend i{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:800;color:#fffc}
+#log{list-style:none;margin:0 0 12px;padding:0;font-size:15px;max-height:50vh;overflow:auto}
+#log li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+#log li span:last-child{color:var(--mute);white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <button id="bHome" class="home" aria-label="К выбору игры"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></button>
+  <button id="bGear" class="home" aria-label="Настройки"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+  <button id="bInfo" class="home" aria-label="Правила"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1.2 4.2a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 0 0-2.4 0zM11 11v6h2v-6z"/></svg></button>
+  <h1>Буквоград</h1>
+  <button id="bPl" class="chip" aria-label="Игроки и статистика">Игрок</button>
+  <span id="lvl"></span>
+  <div class="stats" id="score" role="button" tabindex="0" aria-label="Счёт и ходы"><span>Вы<b id="s0" class="me">0</b></span><span>Бот<b id="s1">0</b></span><span>Мешок<b id="bag">0</b></span></div>
+</header>
+<main id="board" aria-label="Поле">
+  <div id="grid"></div>
+  <div id="msg" aria-live="polite"></div>
+  <div id="rackRow">
+    <button class="rb" id="bBack" aria-label="Вернуть буквы с поля"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.5 8c-2.6 0-5 1-6.9 2.6L2 7v9h9l-3.6-3.6A8 8 0 0 1 20.1 16l2.4-.8A10.5 10.5 0 0 0 12.5 8z"/></svg></button>
+    <div id="rack"></div>
+    <button class="rb" id="bMix" aria-label="Перемешать буквы"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.6 4H20v5.4l-2-2-3.3 3.3-1.4-1.4L16.6 6zM4 5.4 5.4 4 20 18.6 18.6 20zM20 14.6V20h-5.4l2-2-3.2-3.2 1.4-1.4 3.2 3.2zM4.1 18.5 9.3 13.3l1.4 1.4-5.2 5.2z"/></svg></button>
+  </div>
+  <div id="wait">Загружаю словарь…</div>
+</main>
+<nav class="bk">
+  <button id="bNew">Новая</button>
+  <button id="bSwap">Обмен</button>
+  <button id="bPass">Пас</button>
+  <button id="bGo" disabled>Ход</button>
+</nav>
+<div id="xDlg" class="ov" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="xT">
+    <button class="x" data-close aria-label="Закрыть">×</button>
+    <h2 id="xT">Обмен</h2>
+    <p>Отметьте буквы, которые хотите сменить. Обмен заменяет ход.</p>
+    <div id="xRack"></div>
+    <button id="xGo" class="go" style="width:100%" disabled>Обменять</button>
+  </div>
+</div>
+<div id="lDlg" class="ov" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="lT">
+    <button class="x" data-close aria-label="Закрыть">×</button>
+    <h2 id="lT">Звёздочка</h2>
+    <p>Какую букву она заменит? Очков звёздочка не приносит.</p>
+    <div class="pick" id="lPick"></div>
+  </div>
+</div>
+<div id="hDlg" class="ov" hidden>
+  <div class="box wide" role="dialog" aria-modal="true" aria-labelledby="hT2">
+    <button class="x" data-close aria-label="Закрыть">×</button>
+    <h2 id="hT2">Ходы</h2>
+    <ol id="log"></ol>
+    <button class="go" data-close style="width:100%">Закрыть</button>
+  </div>
+</div>
+<script src="common.js?v=25"></script>
+<script src="bukvo-engine.js?v=1"></script>
+<script>
+{
+// «Буквоград» против бота. Игрок 0 — человек, игрок 1 — бот (уровень S.n: 1 — новичок, 2 — знаток, 4 — мастер).
+const G='bukvograd',B=BUKVO,N=B.N;
+const main=$('board'),grid=$('grid'),rackEl=$('rack');
+let D=null,S=null,pend=[],sel=null,drag=null,cells=[],botT=0,passArm=0;
+
+const tileHtml=(l,b,cls)=>`<span class="t${b?' bl':''}${cls?' '+cls:''}">${l==='*'?'★':l}${b||l==='*'?'':`<i>${B.VAL[l]}</i>`}</span>`;
+const human=()=>S&&!S.over&&S.turn===0;
+const rackSum=r=>r.reduce((s,l)=>s+B.VAL[l],0);
+
+// ---------- партия ----------
+// done — партия доиграна; брошенная засчитывается как проигрыш
+function record(done){
+  if(!S||S.rec||!S.moves)return;
+  S.rec=true;
+  recordGame({id:S.gid,player_id:S.pid||P.cur,game:G,suits:S.n,won:!!done&&S.score[0]>S.score[1],score:S.score[0],moves:S.moves,seconds:S.time});
+}
+function newGame(n){
+  n=BK[n]?n:S?S.n:2;
+  if(S&&!S.over&&S.moves)record();
+  clearTimeout(botT);
+  const bag=B.newBag();
+  S={game:G,n,board:new Array(N*N).fill(null),bag,racks:[bag.splice(0,7),bag.splice(0,7)],score:[0,0],turn:Math.random()<.5?0:1,
+    passes:0,moves:0,time:0,over:false,log:[],last:[],gid:uid(),pid:P.cur};
+  lsSet('bukvograd-level',n);
+  pend=[];sel=null;
+  draw();save();
+  if(S.turn===1){say('Первым ходит бот');botSoon()}else say('Ваш ход: выложите слово через звезду в центре');
+}
+function fill(r){while(r.length<B.C&&S.bag.length)r.push(S.bag.pop())}
+function logMove(p,text,pts){S.log.push({p,text,pts})}
+// Ход завершён: проверить конец партии и передать ход
+function nextTurn(scored){
+  S.passes=scored?0:S.passes+1;
+  const r=S.racks[S.turn];
+  if(!S.bag.length&&!r.length){finish(S.turn);return}
+  if(S.passes>=4){finish(-1);return}
+  S.turn^=1;
+  draw();save();
+  if(S.turn===1)botSoon();
+}
+// out — кто выложил все фишки (-1 — партия кончилась пасами): остаток фишек вычитается, выложившему — прибавляется
+function finish(out){
+  const left=S.racks.map(rackSum);
+  for(let p=0;p<2;p++)S.score[p]-=left[p];
+  if(out>=0)S.score[out]+=left[out^1];
+  S.over=true;pend=[];sel=null;
+  record(true);draw();save();
+  const [a,b]=S.score,gid=S.gid;
+  const text=`Вы ${a} : ${b} бот (${BK[S.n].toLowerCase()}).`+(out<0?' Ходов не осталось.':'')+' Ещё партию?';
+  setTimeout(()=>{if(S.gid===gid)openDlg({won:a>b,title:a>b?'Победа!':a===b?'Ничья':'Бот выиграл',text,current:G+':'+S.n})},900);
+}
+
+// ---------- ход человека ----------
+const placed=()=>pend.map(p=>({i:p.i,l:p.l,b:p.b}));
+function check(){return pend.length?B.evaluate(S.board,placed(),D):null}
+function commit(){
+  if(!human()||!pend.length)return;
+  const e=check();
+  if(!e.ok){say(`<span class="bad">${esc(e.err)}</span>`);return}
+  const used=new Set(pend.map(p=>p.k));
+  for(const p of pend)S.board[p.i]={l:p.l,b:p.b,m:S.log.length+1};
+  S.racks[0]=S.racks[0].filter((_,k)=>!used.has(k));
+  S.score[0]+=e.score;S.moves++;S.last=pend.map(p=>p.i);
+  logMove(0,e.words.map(w=>w.w).join(', ')+(e.bingo?' · все 7 букв':''),e.score);
+  pend=[];sel=null;fill(S.racks[0]);
+  say(`Вы: <b>${esc(e.words.map(w=>w.w.toUpperCase()).join(', '))}</b> <span class="ok">+${e.score}</span>`+(e.bingo?` · бонус за 7 букв`:''));
+  nextTurn(true);
+}
+function pass(){
+  if(!human())return;
+  if(Date.now()-passArm>3000){passArm=Date.now();toast('Нажмите «Пас» ещё раз — и ход перейдёт к боту');return}
+  passArm=0;recall();S.moves++;logMove(0,'пас',0);say('Вы пропустили ход');nextTurn(false);
+}
+function openSwap(){
+  if(!human())return;
+  if(S.bag.length<B.C){toast(`Обмен — только пока в мешке не меньше ${B.C} фишек`);return}
+  recall();
+  const pick=new Set();
+  $('xRack').innerHTML=S.racks[0].map((l,k)=>tileHtml(l,0).replace('<span',`<span data-k="${k}" role="button"`)).join('');
+  $('xRack').onclick=e=>{const t=e.target.closest('.t');if(!t)return;const k=+t.dataset.k;pick.has(k)?pick.delete(k):pick.add(k);t.classList.toggle('on',pick.has(k));$('xGo').disabled=!pick.size;$('xGo').textContent=pick.size?`Обменять ${pick.size} ${plural(pick.size,'букву','буквы','букв')}`:'Обменять'};
+  $('xGo').disabled=true;$('xGo').textContent='Обменять';
+  $('xGo').onclick=()=>{
+    const r=S.racks[0],out=r.filter((_,k)=>pick.has(k));
+    S.racks[0]=r.filter((_,k)=>!pick.has(k));
+    S.bag.push(...out);shuffle(S.bag);fill(S.racks[0]);
+    $('xDlg').hidden=true;S.moves++;logMove(0,`обмен ${out.length} ${plural(out.length,'буквы','букв','букв')}`,0);
+    say(`Вы обменяли ${out.length} ${plural(out.length,'букву','буквы','букв')}`);nextTurn(false);
+  };
+  $('xDlg').hidden=false;
+}
+
+// ---------- бот ----------
+function botSoon(){clearTimeout(botT);say('Бот думает…');botT=setTimeout(botTurn,700)}
+function botTurn(){
+  if(!S||S.over||S.turn!==1||!D)return;
+  const r=S.racks[1],m=B.botMove(S.board,r,D,S.n);
+  if(!m){
+    // ходов нет: меняет буквы, если можно, иначе пас
+    if(S.bag.length>=B.C){const out=r.splice(0);S.bag.push(...out);shuffle(S.bag);fill(r);logMove(1,'обмен всех букв',0);say('Бот обменял буквы. Ваш ход')}
+    else{logMove(1,'пас',0);say('Бот пропустил ход. Ваш ход')}
+    nextTurn(false);return;
+  }
+  for(const p of m.place){S.board[p.i]={l:p.l,b:p.b,m:S.log.length+1};const k=r.indexOf(p.b?'*':p.l);r.splice(k,1)}
+  S.score[1]+=m.score;S.last=m.place.map(p=>p.i);
+  const bingo=m.place.length===B.C;
+  logMove(1,m.words.map(w=>w.w).join(', ')+(bingo?' · все 7 букв':''),m.score);
+  fill(r);
+  say(`Бот: <b>${esc(m.words.map(w=>w.w.toUpperCase()).join(', '))}</b> <span class="ok">+${m.score}</span>`);
+  nextTurn(true);
+  S.last.forEach(i=>{const t=cells[i].querySelector('.t');if(t)t.classList.add('pop')});
+}
+
+// ---------- выкладывание букв ----------
+function put(k,i,blankL){
+  if(!human()||S.board[i]||pend.some(p=>p.i===i))return;
+  const l=S.racks[0][k];
+  if(l==='*'&&!blankL){askLetter(L=>put(k,i,L));return}
+  pend=pend.filter(p=>p.k!==k);
+  pend.push({k,i,l:l==='*'?blankL:l,b:l==='*'?1:0});
+  sel=null;draw();
+}
+function unput(i){pend=pend.filter(p=>p.i!==i);draw()}
+function recall(){if(pend.length){pend=[];sel=null;draw()}}
+function mix(){
+  if(!S||S.over)return;
+  const r=S.racks[0],perm=shuffle(r.map((_,k)=>k));
+  S.racks[0]=perm.map(k=>r[k]);
+  pend.forEach(p=>{p.k=perm.indexOf(p.k)});sel=null;draw();save();
+}
+function askLetter(cb){
+  $('lPick').innerHTML=[...B.ABC].map(c=>`<button data-l="${c}">${c}</button>`).join('');
+  $('lPick').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('lDlg').hidden=true;cb(b.dataset.l)};
+  $('lDlg').hidden=false;
+}
+
+// ---------- рисование ----------
+function build(){
+  grid.innerHTML='';cells=[];
+  for(let i=0;i<N*N;i++){const d=document.createElement('div');d.dataset.i=i;grid.appendChild(d);cells.push(d)}
+}
+function draw(){
+  if(!S)return;
+  const pm=new Map(pend.map(p=>[p.i,p])),last=new Set(S.last);
+  for(let i=0;i<N*N;i++){
+    const t=S.board[i],p=pm.get(i),bon=B.BONUS[i];
+    let cls='q',html='';
+    if(t)html=tileHtml(t.l,t.b,last.has(i)?'lm':'');
+    else if(p)html=tileHtml(p.l,p.b,'pd');
+    else if(i===B.CENTER){cls+=' st';html='★'}
+    else if(bon){cls+=' '+bon;html='×'+bon[1]}
+    const el=cells[i];if(el.className!==cls)el.className=cls;
+    if(el.innerHTML!==html)el.innerHTML=html;
+  }
+  const used=new Set(pend.map(p=>p.k)),r=S.racks[0];
+  rackEl.innerHTML=r.map((l,k)=>tileHtml(l,0,(used.has(k)?'used':'')+(sel===k?' sel':'')).replace('<span',`<span data-k="${k}"`)).join('');
+  $('s0').textContent=S.score[0];$('s1').textContent=S.score[1];$('bag').textContent=S.bag.length;
+  $('lvl').textContent='Бот · '+BK[S.n].toLowerCase();
+  const me=human();
+  $('bSwap').disabled=!me;$('bPass').disabled=!me;
+  const e=me?check():null;
+  $('bGo').disabled=!(e&&e.ok);
+  $('bGo').textContent=e&&e.ok?`Ход +${e.score}`:'Ход';
+  if(me&&pend.length){
+    say(e.ok?`<b>${esc(e.words.map(w=>w.w.toUpperCase()).join(', '))}</b> <span class="ok">+${e.score}</span>`+(e.bingo?' · бонус за 7 букв':''):`<span class="bad">${esc(e.err)}</span>`);
+  }else if(me&&S.msgWas)say(S.msgWas);
+  updChip();
+}
+function say(h){$('msg').innerHTML=h;if(!pend.length&&S)S.msgWas=h}
+function layout(){
+  const w=main.clientWidth-12,h=main.clientHeight-16;
+  // подставка: 7 фишек, две кнопки по бокам, зазоры
+  const ts=Math.max(28,Math.min(52,Math.floor((w-132)/7)));
+  main.style.setProperty('--ts',ts+'px');
+  const cs=Math.max(16,Math.floor((Math.min(w,h-ts-10-22-16)-6-14)/N));
+  main.style.setProperty('--cs',cs+'px');
+}
+
+// ---------- нажатия и перетаскивание ----------
+function cellAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#grid > div'):null}
+function down(e){
+  if(e.button>0||!human())return;
+  const rt=e.target.closest('#rack .t'),bt=e.target.closest('#grid > div');
+  let src=null;
+  if(rt&&!rt.classList.contains('used'))src={k:+rt.dataset.k,from:'rack',el:rt};
+  else if(bt&&pend.some(p=>p.i===+bt.dataset.i)){const p=pend.find(p=>p.i===+bt.dataset.i);src={k:p.k,from:'board',i:p.i,el:bt.querySelector('.t')}}
+  else if(bt){if(sel!=null)put(sel,+bt.dataset.i);else if(!S.board[+bt.dataset.i])toast('Выберите букву внизу, потом клетку');return}
+  if(!src)return;
+  drag={...src,x:e.clientX,y:e.clientY,pid:e.pointerId,on:false,g:null};
+}
+function move(e){
+  if(!drag||e.pointerId!==drag.pid)return;
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
+    drag.on=true;const g=drag.el.cloneNode(true);g.classList.remove('sel','pd','used');g.classList.add('ghost');
+    g.style.setProperty('--ts',getComputedStyle(main).getPropertyValue('--ts'));g.style.width=g.style.height='var(--ts)';g.style.fontSize='';document.body.appendChild(g);drag.g=g;
+    drag.el.style.opacity='.3'}
+  drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
+  grid.querySelectorAll('.drop').forEach(c=>c.classList.remove('drop'));
+  const c=cellAt(e.clientX,e.clientY);if(c&&!S.board[+c.dataset.i])c.classList.add('drop');
+}
+function up(e){
+  if(!drag||e.pointerId!==drag.pid)return;
+  const d=drag;drag=null;
+  grid.querySelectorAll('.drop').forEach(c=>c.classList.remove('drop'));
+  if(d.g)d.g.remove();if(d.el)d.el.style.opacity='';
+  if(!d.on){ // простое нажатие
+    if(d.from==='rack'){sel=sel===d.k?null:d.k;draw()}else unput(d.i);
+    return;
+  }
+  const c=cellAt(e.clientX,e.clientY);
+  if(c){const i=+c.dataset.i;if(!S.board[i]&&!pend.some(p=>p.i===i&&p.k!==d.k)){
+    const old=pend.find(p=>p.k===d.k);
+    if(old&&old.b){old.i=i;draw();return} // звёздочку переносим вместе с выбранной буквой
+    put(d.k,i);return}}
+  const r=document.elementFromPoint(e.clientX,e.clientY);
+  if(r&&r.closest&&r.closest('#rackRow')){
+    // на подставку: вернуть; на другую фишку — поменять местами
+    const t=r.closest('#rack .t');
+    if(d.from==='board')pend=pend.filter(p=>p.k!==d.k);
+    else if(t&&+t.dataset.k!==d.k){const a=d.k,b=+t.dataset.k,R=S.racks[0];[R[a],R[b]]=[R[b],R[a]];pend.forEach(p=>{p.k=p.k===a?b:p.k===b?a:p.k})}
+    sel=null;draw();save();return;
+  }
+  draw();
+}
+document.addEventListener('pointerdown',e=>{if(e.target.closest('#grid,#rack'))down(e)});
+document.addEventListener('pointermove',move);
+document.addEventListener('pointerup',up);
+document.addEventListener('pointercancel',e=>{if(drag&&drag.g)drag.g.remove();if(drag&&drag.el)drag.el.style.opacity='';drag=null;draw()});
+main.addEventListener('contextmenu',e=>e.preventDefault());
+
+$('bGo').onclick=commit;
+$('bPass').onclick=pass;
+$('bSwap').onclick=openSwap;
+$('bBack').onclick=recall;
+$('bMix').onclick=mix;
+$('bNew').onclick=()=>openDlg({current:G+':'+(S?S.n:2)});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.ov').hidden=true});
+['xDlg','lDlg','hDlg'].forEach(id=>$(id).addEventListener('click',e=>{if(e.target.id===id)$(id).hidden=true}));
+function openLog(){
+  if(!S)return;
+  $('log').innerHTML=S.log.length?S.log.map((m,k)=>`<li><span>${k+1}. ${m.p?'Бот':'Вы'}: ${esc(m.text.toUpperCase())}</span><span>${m.pts?'+'+m.pts:''}</span></li>`).join(''):'<li><span>Ходов ещё не было</span></li>';
+  $('hDlg').hidden=false;
+}
+$('score').onclick=openLog;
+
+addEventListener('keydown',e=>{
+  if(!$('xDlg').hidden||!$('lDlg').hidden||!$('hDlg').hidden){if(e.key==='Escape')['xDlg','lDlg','hDlg'].forEach(id=>$(id).hidden=true);return}
+  if(overlayKey(e))return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Enter')commit();
+  else if(e.key==='Escape')recall();
+});
+
+// ---------- сохранение ----------
+function save(){if(S)lsSet(saveKey(G),{S})}
+function load(){return lsGet(saveKey(G),null)}
+function valid(s){try{return s.game===G&&BK[s.n]&&s.board.length===N*N&&s.racks.length===2&&Array.isArray(s.bag)}catch(_){return false}}
+function restore(sv){
+  if(sv&&sv.S&&valid(sv.S)&&!sv.S.over){S=sv.S;pend=[];sel=null;draw();say(S.msgWas||'');if(S.turn===1)botSoon();return true}
+  return false;
+}
+setInterval(()=>{if(S&&!S.over&&!document.hidden&&D){S.time++;if(S.time%15===0)save()}},1000);
+
+build();layout();
+new ResizeObserver(layout).observe(main);
+applyLook();
+mountUI({
+  game:G,
+  variant:()=>G+':'+(S?S.n:2),
+  save,
+  reload(){S=null;if(!restore(load()))newGame(lsGet('bukvograd-level',2))},
+  newGame,
+  adopt(pid){if(S){S.pid=pid;save();try{localStorage.removeItem(SAVEKEYS[G])}catch(_){}}updChip()}
+});
+// Словарь грузится один раз; потом лежит в кэше приложения и работает без интернета
+function loadDict(){
+  $('wait').hidden=false;$('wait').textContent='Загружаю словарь…';
+  fetch('bukvograd-words.txt?v=1').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
+    D=new B.Dict(t);$('wait').hidden=true;
+    const fresh=takeNewHash();
+    if(fresh||!restore(load()))newGame(fresh||lsGet('bukvograd-level',2));
+  }).catch(()=>{$('wait').innerHTML='Не удалось загрузить словарь — нужен интернет при первом запуске.<br><button id="wRe" style="margin-top:12px">Ещё раз</button>';$('wRe').onclick=loadDict});
+}
+loadDict();
+
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

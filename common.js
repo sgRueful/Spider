@@ -1,29 +1,33 @@
 // Общая часть игр: игроки, статистика, отправка в Supabase, окна, настройки и вид карт.
-// Подключается до скрипта страницы: index.html — главный экран, spider.html — «Паук», freecell.html — FreeCell, mines.html — «Сапёр».
+// Подключается до скрипта страницы: index.html — главный экран, spider.html — «Паук», freecell.html — FreeCell, mines.html — «Сапёр»,
+// sokoban.html — «Сокобан», bukvograd.html — «Буквоград».
 
 // Подключение к Supabase: адрес проекта и публичный ключ (publishable / anon).
 const SUPA={url:'https://wfqnlssvxtpenboyuiqb.supabase.co',key:'sb_publishable_RXr0_ubNcTTry2xy-PUmmQ_72w5QWUe'};
 
-// sec — раздел главного экрана: cards — пасьянсы, solo — Solo Leveling
-const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'},sokoban:{page:'sokoban.html',name:'Сокобан',sec:'solo'}};
+// sec — раздел главного экрана: cards — пасьянсы, solo — Solo Leveling, friends — Leveling with friends
+const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'},sokoban:{page:'sokoban.html',name:'Сокобан',sec:'solo'},bukvograd:{page:'bukvograd.html',name:'Буквоград',sec:'friends'}};
 const HUB='./';
-const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1',sokoban:'sokoban-save-v1'};
+const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1',sokoban:'sokoban-save-v1',bukvograd:'bukvograd-save-v1'};
 const PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1',LASTKEY='solitaire-last',AKEY='spider-alias-v1';
 const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
 // «Сапёр»: уровень хранится в поле suits (1, 2, 4), как число мастей у «Паука»
 const ML={1:{name:'Новичок',w:9,h:9,m:10},2:{name:'Любитель',w:16,h:16,m:40},4:{name:'Профи',w:30,h:16,m:99}};
 // «Сокобан»: наборы уровней (номер набора — в поле suits), в каждом SK_N уровней; рекорд — самый дальний пройденный уровень
 const SKS={1:'Разминка',2:'Склад',4:'Мастер'},SK_N=20;
+// «Буквоград»: в suits — уровень бота, в score — очки игрока
+const BK={1:'Новичок',2:'Знаток',4:'Мастер'};
 const VARIANTS=[
   {k:'spider:4',game:'spider',suits:4,label:'Паук · 4 масти',short:'Паук 4'},
   {k:'spider:2',game:'spider',suits:2,label:'Паук · 2 масти',short:'Паук 2'},
   {k:'spider:1',game:'spider',suits:1,label:'Паук · 1 масть',short:'Паук 1'},
   {k:'freecell:4',game:'freecell',suits:4,label:'FreeCell',short:'FreeCell'},
   ...[1,2,4].map(n=>({k:'mines:'+n,game:'mines',suits:n,label:'Сапёр · '+ML[n].name,short:'Сапёр · '+ML[n].name.toLowerCase()})),
-  ...[1,2,4].map(n=>({k:'sokoban:'+n,game:'sokoban',suits:n,label:'Сокобан · '+SKS[n],short:'Сокобан · '+SKS[n].toLowerCase()}))
+  ...[1,2,4].map(n=>({k:'sokoban:'+n,game:'sokoban',suits:n,label:'Сокобан · '+SKS[n],short:'Сокобан · '+SKS[n].toLowerCase()})),
+  ...[1,2,4].map(n=>({k:'bukvograd:'+n,game:'bukvograd',suits:n,label:'Буквоград · бот-'+BK[n].toLowerCase(),short:'Буквоград · '+BK[n].toLowerCase()}))
 ];
 // Чем меряется рекорд: score — больше очков, moves — меньше ходов, time — быстрее, level — дальше пройденный уровень (score)
-const BEST={spider:'score',freecell:'moves',mines:'time',sokoban:'level'};
+const BEST={spider:'score',freecell:'moves',mines:'time',sokoban:'level',bukvograd:'score'};
 const $=id=>document.getElementById(id);
 
 function lsGet(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}}
@@ -161,7 +165,7 @@ function openSet(){
     });
     pick('setD','deck');pick('setB','back');pick('setF','felt');pick('setT','tap');pick('setA','auto');
   }
-  $('setCards').hidden=GAMES[HK&&HK.game]?.sec==='solo';
+  $('setCards').hidden=GAMES[HK&&HK.game]?.sec!=='cards';
   markSet();$('set').hidden=false;
 }
 // ---------- правила ----------
@@ -203,7 +207,26 @@ sokoban:{t:'Сокобан',h:`<p class="lead">Вы — кладовщик на 
 <li>Рекорд — самый дальний пройденный уровень набора. Меньше ходов — лучше, лучший результат по каждому уровню запоминается.</li>
 </ul>`,ctl:`<li><b>Смахивание</b> по полю, стрелки или WASD — шаг в эту сторону.</li>
 <li><b>Нажатие</b> на свободную клетку — кладовщик сам дойдёт туда; на ящик рядом с ним — толкнёт его.</li>
-<li><b>Отменить</b> (или Z) — шаг назад, <b>Заново</b> (или R) — уровень сначала.</li>`}};
+<li><b>Отменить</b> (или Z) — шаг назад, <b>Заново</b> (или R) — уровень сначала.</li>`},
+bukvograd:{t:'Буквоград',h:`<p class="lead">Составляйте слова из своих 7 букв на поле 15×15, как в кроссворде, и набирайте очки. Побеждает тот, у кого больше очков.</p>
+<ul>
+<li>Слова — <b>нарицательные существительные в начальной форме</b>: КОТ, НОЖНИЦЫ, КОФЕ. Имён, названий и сокращений нет. Ё пишется как Е.</li>
+<li>Первое слово проходит через <b>звезду</b> в центре. Дальше каждое слово должно касаться букв на поле. Буквы хода — в один ряд, без пропусков.</li>
+<li>Все слова, которые получились поперёк, тоже должны быть настоящими — и тоже приносят очки.</li>
+<li>Очки слова — сумма цен букв (цифра в уголке). Цветные клетки работают только в тот ход, когда на них поставили букву:</li>
+</ul>
+<div class="legend"><i style="background:#5d9cbf">×2</i><span>буква ×2</span><i style="background:#2f6ea3">×3</i><span>буква ×3</span><i style="background:#c77a8c">×2</i><span>слово ×2 (и звезда)</span><i style="background:#b8432f">×3</i><span>слово ×3</span></div>
+<ul>
+<li>Все 7 букв за один ход — <b>+20</b> очков.</li>
+<li><b>Звёздочка</b> заменяет любую букву, но сама очков не приносит.</li>
+<li>После хода буквы добираются из мешка до 7. Вместо хода можно <b>обменять</b> буквы (пока в мешке не меньше 7) или сказать <b>пас</b>.</li>
+<li>Партия кончается, когда мешок пуст и у кого-то кончились буквы, или после 4 пропущенных ходов подряд. Оставшиеся буквы вычитаются из очков, а тому, кто выложил все, их цена прибавляется.</li>
+<li>Бот бывает трёх уровней: новичок, знаток и мастер.</li>
+<li>Словарь: <b>OpenCorpora</b> (opencorpora.org), лицензия CC BY-SA 3.0.</li>
+</ul>`,ctl:`<li><b>Нажмите</b> букву внизу, потом клетку на поле — или перетащите букву пальцем.</li>
+<li>Нажатие на свою букву на поле возвращает её. Стрелка слева от букв возвращает все, кнопка справа — перемешивает.</li>
+<li>Над буквами видно, какие слова получились и сколько очков принесут. <b>Ход</b> (или Enter) — подтвердить.</li>
+<li>Нажатие на счёт вверху показывает все ходы партии.</li>`}};
 function openRules(){
   const r=RULES[HK.game];if(!r)return;
   if(!$('rules')){
@@ -326,7 +349,7 @@ function api(path,opt){
 const post=(t,rows)=>api(t+'?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});
 // Запись выбрасывается, только если она сама испорчена (нарушает проверки таблицы).
 // Любая другая ошибка — запись остаётся в очереди до следующей попытки.
-const NEWGAMES=['mines','sokoban'];
+const NEWGAMES=['mines','sokoban','bukvograd'];
 const broken=e=>['23514','22P02','23502','22001','22003'].includes(e.code);
 let syncing=false;
 async function sync(){
@@ -381,6 +404,9 @@ function mountUI(hooks){
     </div></div>
     <div class="grp" data-sec="solo"><h4>Сокобан</h4><div class="lv">
       ${[1,2,4].map(n=>`<button data-g="sokoban" data-s="${n}"><b class="sz">${'▪'.repeat(n===4?3:n)}</b><span>${SKS[n]}</span><small></small></button>`).join('')}
+    </div></div>
+    <div class="grp" data-sec="friends"><h4>Буквоград — против бота</h4><div class="lv">
+      ${[1,2,4].map(n=>`<button data-g="bukvograd" data-s="${n}"><b class="sz">${'★'.repeat(n===4?3:n)}</b><span>${BK[n]}</span><small></small></button>`).join('')}
     </div></div>
     <button id="dMenu">На главный экран</button>
   </div>
@@ -476,7 +502,7 @@ function takeNewHash(){
   if(m)history.replaceState(null,'',location.pathname+location.search);
   return m?+m[1]:0;
 }
-function hasSaved(game){const sv=lsGet(saveKey(game),null);return!!(sv&&sv.S&&!sv.S.won&&!sv.S.lost&&sv.S.moves>0)}
+function hasSaved(game){const sv=lsGet(saveKey(game),null);return!!(sv&&sv.S&&!sv.S.won&&!sv.S.lost&&!sv.S.over&&sv.S.moves>0)}
 
 // opts: {won, title, text, current}
 // В пасьянсах окно победы встаёт внизу, чтобы был виден крест из карт; в играх с полем — по центру.
@@ -559,7 +585,7 @@ function drawMe(){
   table(summary(list),SUPA.url?'Загружаю статистику со всех устройств…':'');
   const last=list.slice(-10).reverse();
   $('meLast').innerHTML=last.length?last.map(g=>{const v=VARIANTS.find(x=>x.k===vkey(g))||VARIANTS[0];
-    const res=!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':BEST[v.game]==='level'?`уровень ${g.score}, ${g.moves} ${plural(g.moves,'ход','хода','ходов')}`:'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
+    const res=v.game==='bukvograd'?`${g.won?'победа':'поражение'}, ${g.score} ${plural(g.score,'очко','очка','очков')}`:!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':BEST[v.game]==='level'?`уровень ${g.score}, ${g.moves} ${plural(g.moves,'ход','хода','ходов')}`:'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
     return`<li><span>${dt(g.finished_at)} · ${v.label}</span><span>${res} · ${fmt(g.seconds)}</span></li>`}).join(''):'<li><span>Пока нет законченных партий</span></li>';
   if(!SUPA.url||!SUPA.key||!pid)return;
   (async()=>{

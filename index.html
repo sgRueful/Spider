@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Family Game Center</title>
-<meta name="description" content="Family Game Center: семейные игры. Пасьянсы «Паук» и FreeCell. Работает без интернета.">
+<meta name="description" content="Family Game Center: семейные игры. Пасьянсы «Паук» и FreeCell, «Сапёр», «Сокобан» и «Буквоград». Работает без интернета.">
 <meta name="theme-color" content="#26080f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=24">
+<link rel="stylesheet" href="common.css?v=25">
 <style>
 body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar))}
 .hub header{background:none;width:100%;max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
@@ -35,8 +35,13 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 .sk i.b::before{content:"";position:absolute;inset:3px;border-radius:4px;background:linear-gradient(180deg,#d9a566,#a8743c);box-shadow:inset 0 0 0 2px rgba(70,38,12,.45)}
 .sk i.b.g::before{background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#000));box-shadow:0 0 8px var(--acc)}.sk i.b.g::after{display:none}
 .sk i.p::before{content:"";position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8ee,#e9dccb 60%,#c9b9a4);box-shadow:0 0 0 2px var(--acc)}
+.bw{display:grid;place-content:center;grid-template-columns:repeat(7,28px);grid-auto-rows:28px;gap:2px}
+.bw i{border-radius:6px;background:rgba(255,255,255,.07);display:grid;place-items:center;font:800 16px/1 system-ui,sans-serif;font-style:normal}
+.bw i.a{background:#5d9cbf}.bw i.b{background:#2f6ea3}.bw i.c{background:#c77a8c}.bw i.d{background:#b8432f}
+.bw i.t{background:linear-gradient(180deg,#fbf0d6,#ead3a6);color:#3b2412;box-shadow:inset 0 -2px 0 rgba(120,80,30,.35),0 1px 2px rgba(0,0,0,.45)}
 .mf .n1{color:#86c8ff}.mf .n2{color:#8fe3a0}.mf .n3{color:#ffad86}
 .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+@media(min-width:700px){.games.one{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:rgba(20,3,9,.42);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .art{position:relative;height:150px;--cw:66px;--ch:92px;margin:-4px 0 4px;border-radius:14px;background:radial-gradient(90% 120% at 50% 100%,rgba(255,255,255,.07),transparent 70%)}
 .art .cd{transition:none;cursor:default}
@@ -107,6 +112,20 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
       </div>
     </article>
   </section>
+  <div class="sech"><img src="sections/friends.webp" alt="" class="secimg tilt"><h2 class="sec">Leveling with friends</h2></div>
+  <section class="games one">
+    <article class="tile">
+      <div class="art bw" id="aBk"></div>
+      <h2>Буквоград</h2>
+      <p class="desc">Составляйте слова из букв на поле 15×15 и набирайте очки. Пока — против бота трёх уровней.</p>
+      <p class="st" id="sBk"></p>
+      <div class="acts">
+        <button class="go" id="cBk" hidden>Продолжить</button>
+        <p class="cap">Новая партия с ботом</p>
+        <div class="lvls" id="nBk"><button data-s="1">Новичок</button><button data-s="2">Знаток</button><button data-s="4">Мастер</button></div>
+      </div>
+    </article>
+  </section>
   <section class="more">
     <button data-t="me">Статистика</button>
     <button data-t="top">Рекорды</button>
@@ -114,7 +133,7 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=24"></script>
+<script src="common.js?v=25"></script>
 <script>
 {
 // Картинки на плитках — настоящие карты из игры
@@ -141,9 +160,13 @@ const MNKEY='mines-level',mnLevel=()=>ML[lsGet(MNKEY,1)]?lsGet(MNKEY,1):1;
 // Картинка «Сокобана»: кусочек склада
 const SK=['#######','#  .  #','# @$ *#','#######'].join('');
 $('aSk').innerHTML=[...SK].map(ch=>`<i class="${{'#':'w','.':'g','$':'b','*':'b g','@':'p'}[ch]||''}"></i>`).join('');
+// Картинка «Буквограда»: кусочек поля с двумя словами. a/b — буква ×2/×3, c/d — слово ×2/×3
+const BW=['d.Б..a.','СЛОВО.c','.aР.b..','c..a..d'].join('');
+$('aBk').innerHTML=[...BW].map(ch=>ch==='.'?'<i></i>':'abcd'.includes(ch)?`<i class="${ch}"></i>`:`<i class="t">${ch}</i>`).join('');
+const bkLevel=()=>BK[lsGet('bukvograd-level',2)]?lsGet('bukvograd-level',2):2;
 function skDone(set){return Object.keys((lsGet('sokoban-prog-v1:'+(P.cur||''),{}).done||{})[set]||{}).length}
 
-function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&!sv.S.lost&&sv.S.moves>0?sv.S:null}
+function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&!sv.S.lost&&!sv.S.over&&sv.S.moves>0?sv.S:null}
 function line(k){
   const r=summary(games(P.cur))[k];
   if(!r.games)return'Ещё не играли';
@@ -151,8 +174,11 @@ function line(k){
 }
 function draw(){
   updChip();
-  const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines'),sk=saved('sokoban');
-  $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;$('cSk').hidden=!sk;
+  const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines'),sk=saved('sokoban'),bk=saved('bukvograd');
+  $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;$('cSk').hidden=!sk;$('cBk').hidden=!bk;
+  if(bk)$('cBk').textContent=`Продолжить · бот-${BK[bk.n].toLowerCase()}, ${bk.score[0]} : ${bk.score[1]}`;
+  const bkN=bk?bk.n:bkLevel();
+  $('sBk').innerHTML=line('bukvograd:'+bkN)+` <small>(бот-${BK[bkN].toLowerCase()})</small>`;
   if(sk)$('cSk').textContent=`Продолжить · ${sk.set==='c'?'свой набор':SKS[sk.set]}, уровень ${sk.n}`;
   $('sSk').innerHTML='Пройдено: '+[1,2,4].map(n=>`${SKS[n].toLowerCase()} <b>${skDone(n)}</b>`).join(', ')+` <small>из ${SK_N}</small>`;
   if(sp)$('cSp').textContent=`Продолжить · ${LV[sp.n]}, ${sp.moves} ${plural(sp.moves,'ход','хода','ходов')}`;
@@ -170,6 +196,8 @@ document.querySelectorAll('#nSp button').forEach(b=>b.onclick=()=>go('spider',+b
 $('nFc').onclick=()=>go('freecell',4);
 $('cMn').onclick=()=>go('mines');
 $('cSk').onclick=()=>go('sokoban');
+$('cBk').onclick=()=>go('bukvograd');
+document.querySelectorAll('#nBk button').forEach(b=>b.onclick=()=>{lsSet('bukvograd-level',+b.dataset.s);go('bukvograd',+b.dataset.s)});
 document.querySelectorAll('#nSk button').forEach(b=>b.onclick=()=>go('sokoban',+b.dataset.s));
 document.querySelectorAll('#nMn button').forEach(b=>b.onclick=()=>{lsSet(MNKEY,+b.dataset.s);go('mines',+b.dataset.s)});
 document.querySelectorAll('.more button[data-t]').forEach(b=>b.onclick=()=>openPnl(b.dataset.t));
@@ -179,7 +207,7 @@ addEventListener('keydown',e=>{overlayKey(e)});
 webPattern();
 mountUI({
   game:'hub',
-  variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider'),mn=saved('mines');return l==='freecell'?'freecell:4':l==="mines"?"mines:"+(mn?mn.n:mnLevel()):l==='sokoban'?'sokoban:'+((saved('sokoban')||{}).set>0?saved('sokoban').set:1):'spider:'+(sp?sp.n:4)},
+  variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider'),mn=saved('mines');return l==='freecell'?'freecell:4':l==="mines"?"mines:"+(mn?mn.n:mnLevel()):l==='sokoban'?'sokoban:'+((saved('sokoban')||{}).set>0?saved('sokoban').set:1):l==='bukvograd'?'bukvograd:'+((saved('bukvograd')||{}).n||bkLevel()):'spider:'+(sp?sp.n:4)},
   save(){},
   reload:draw,
   newGame(){},

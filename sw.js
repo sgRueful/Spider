@@ -1,6 +1,6 @@
-const CACHE = 'solitaire-v31';
-const FILES = ['./', 'index.html', 'spider.html', 'freecell.html', 'mines.html', 'sokoban.html', 'sokoban-art.js', 'common.js', 'common.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png',
-  'sections/solitaire.webp', 'sections/solo.webp',
+const CACHE = 'solitaire-v32';
+const FILES = ['./', 'index.html', 'spider.html', 'freecell.html', 'mines.html', 'sokoban.html', 'sokoban-art.js', 'bukvograd.html', 'bukvo-engine.js', 'bukvograd-words.txt', 'common.js', 'common.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable-512.png', 'apple-touch-icon.png',
+  'sections/solitaire.webp', 'sections/solo.webp', 'sections/friends.webp',
   'alice/back.webp', 'alice/ca.webp', 'alice/cj.webp', 'alice/ck.webp', 'alice/cq.webp', 'alice/da.webp', 'alice/dj.webp', 'alice/dk.webp', 'alice/dq.webp', 'alice/ha.webp', 'alice/hj.webp', 'alice/hk.webp', 'alice/hq.webp', 'alice/sa.webp', 'alice/sj.webp', 'alice/sk.webp', 'alice/sq.webp'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
