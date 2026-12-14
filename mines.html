@@ -138,28 +138,88 @@ function win(){
 }
 
 // ---------- подсказка: клетка, которая точно без мины ----------
-// Простые выводы по цифрам: «все мины уже найдены» / «все закрытые — мины», и сравнение соседних цифр.
+// Сначала простые выводы по цифрам: «все мины уже найдены», «все закрытые — мины», сравнение двух цифр
+// с общими клетками. Потом полный перебор: все расстановки мин у границы открытой области, которые сходятся
+// с цифрами (и с общим числом мин); клетка, пустая во всех расстановках, — точно без мины.
+// Перебор ограничен по объёму, чтобы подсказка не подвисала; не уложился — остаются простые выводы.
 // Флажкам игрока не верим — они могут стоять неправильно.
 function deduce(){
   const N=S.w*S.h,mine=new Set(),safe=new Set(),nums=[];
   for(let i=0;i<N;i++)if(S.st[i]===1&&count(i))nums.push(i);
   const info=i=>{const u=[];let r=count(i);for(const j of near(i)){if(S.st[j]===1)continue;if(mine.has(j))r--;else if(!safe.has(j))u.push(j)}return{u,r}};
-  for(let changed=true,guard=0;changed&&guard<50;guard++){
-    changed=false;
-    const inf=nums.map(i=>({i,...info(i)})).filter(o=>o.u.length);
-    for(const o of inf){
-      if(o.r===0)o.u.forEach(j=>{if(!safe.has(j)){safe.add(j);changed=true}});
-      else if(o.r===o.u.length)o.u.forEach(j=>{if(!mine.has(j)){mine.add(j);changed=true}});
+  const setS=j=>{if(!safe.has(j)){safe.add(j);return true}return false},setM=j=>{if(!mine.has(j)){mine.add(j);return true}return false};
+  const simple=()=>{
+    for(let changed=true,guard=0;changed&&guard<200;guard++){
+      changed=false;
+      const inf=nums.map(i=>({i,...info(i)})).filter(o=>o.u.length);
+      for(const o of inf){
+        if(o.r===0)o.u.forEach(j=>{if(setS(j))changed=true});
+        else if(o.r===o.u.length)o.u.forEach(j=>{if(setM(j))changed=true});
+      }
+      if(changed)continue;
+      // две цифры с общими клетками: сколько мин может быть в общей части — столько и не хватает в остальном
+      for(const a of inf)for(const b of inf){
+        if(a===b||Math.abs(a.i%S.w-b.i%S.w)>2||Math.abs((a.i/S.w|0)-(b.i/S.w|0))>2)continue;
+        const both=a.u.filter(j=>b.u.includes(j));if(!both.length)continue;
+        const onlyA=a.u.filter(j=>!both.includes(j)),onlyB=b.u.filter(j=>!both.includes(j));
+        const maxBoth=Math.min(a.r,b.r,both.length),minBoth=Math.max(0,a.r-onlyA.length);
+        if(onlyA.length&&a.r-maxBoth===onlyA.length)onlyA.forEach(j=>{if(setM(j))changed=true});
+        if(onlyB.length&&b.r-minBoth===0)onlyB.forEach(j=>{if(setS(j))changed=true});
+      }
     }
-    if(changed)continue;
-    for(const a of inf)for(const b of inf){
-      if(a===b||a.u.length>=b.u.length||!a.u.every(j=>b.u.includes(j)))continue;
-      const rest=b.u.filter(j=>!a.u.includes(j)),r=b.r-a.r;
-      if(r===0)rest.forEach(j=>{if(!safe.has(j)){safe.add(j);changed=true}});
-      else if(r===rest.length)rest.forEach(j=>{if(!mine.has(j)){mine.add(j);changed=true}});
-    }
-  }
+  };
+  simple();
+  exact(mine,safe,info,nums);
+  simple();
   return safe;
+}
+// Полный перебор по связным группам клеток у границы
+function exact(mine,safe,info,nums){
+  const N=S.w*S.h,cons=nums.map(i=>info(i)).filter(o=>o.u.length);
+  const front=new Set();cons.forEach(o=>o.u.forEach(j=>front.add(j)));
+  let inner=0;for(let i=0;i<N;i++)if(S.st[i]!==1&&!mine.has(i)&&!safe.has(i)&&!front.has(i))inner++;
+  const rem=S.m-mine.size;
+  // группы: клетки, связанные общими цифрами
+  const of=new Map();cons.forEach((o,k)=>o.u.forEach(j=>{if(!of.has(j))of.set(j,[]);of.get(j).push(k)}));
+  const seen=new Set(),groups=[];
+  for(const c of front){if(seen.has(c))continue;const cells=[],ks=new Set(),q=[c];seen.add(c);
+    while(q.length){const v=q.shift();cells.push(v);for(const k of of.get(v)){ks.add(k);for(const j of cons[k].u)if(!seen.has(j)){seen.add(j);q.push(j)}}}
+    groups.push({cells,ks:[...ks]})}
+  groups.sort((a,b)=>a.cells.length-b.cells.length); // сначала маленькие группы — им бюджета хватит наверняка
+  let budget=400000;const res=[];
+  for(const g of groups){
+    const n=g.cells.length,idx=new Map(g.cells.map((c,k)=>[c,k])),K=g.ks.length;
+    const r=g.ks.map(k=>cons[k].r),left=g.ks.map(k=>cons[k].u.length),sum=new Array(K).fill(0);
+    const cellK=g.cells.map(c=>of.get(c).map(k=>g.ks.indexOf(k)));
+    const val=new Int8Array(n),byM=new Map();let over=false;
+    const rec=(p,m)=>{
+      if(--budget<0){over=true;return}
+      if(p===n){let e=byM.get(m);if(!e){e={mine:new Uint8Array(n),free:new Uint8Array(n)};byM.set(m,e)}
+        for(let k=0;k<n;k++)(val[k]?e.mine:e.free)[k]=1;return}
+      for(let v=0;v<2&&!over;v++){
+        let ok=true;for(const k of cellK[p]){sum[k]+=v;left[k]--;if(sum[k]>r[k]||sum[k]+left[k]<r[k])ok=false}
+        val[p]=v;if(ok)rec(p+1,m+v);
+        for(const k of cellK[p]){sum[k]-=v;left[k]++}
+      }
+    };
+    rec(0,0);
+    res.push(over||!byM.size?null:{cells:g.cells,byM});
+  }
+  // общее число мин: какие количества мин в группе вообще возможны вместе с остальными
+  const sums=skip=>{let s=new Set([0]);res.forEach((x,k)=>{if(k===skip)return;const t=new Set();for(const a of s)for(const m of x.byM.keys())t.add(a+m);s=t});return s};
+  const anyUnknown=res.some(x=>!x);
+  res.forEach((x,k)=>{if(!x)return;
+    let allowed=[...x.byM.keys()];
+    if(!anyUnknown){const others=sums(k);allowed=allowed.filter(m=>[...others].some(o=>rem-m-o>=0&&rem-m-o<=inner))}
+    if(!allowed.length)return;
+    x.cells.forEach((c,p)=>{
+      const canMine=allowed.some(m=>x.byM.get(m).mine[p]),canFree=allowed.some(m=>x.byM.get(m).free[p]);
+      if(!canMine)safe.add(c);else if(!canFree)mine.add(c);
+    });
+  });
+  // клетки вдали от цифр: все мины уже нужны у границы — значит, там пусто
+  if(!anyUnknown&&inner){const tot=sums(-1);
+    const ok=[...tot].filter(t=>rem-t>=0&&rem-t<=inner);if(ok.length&&ok.every(t=>rem-t===0))for(let i=0;i<N;i++)if(S.st[i]!==1&&!mine.has(i)&&!safe.has(i)&&!front.has(i))safe.add(i)}
 }
 function hint(){
   if(!S||S.won||S.lost)return;
