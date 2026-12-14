@@ -66,22 +66,31 @@ const tileVal=t=>t.b?0:VAL[t.l];
 
 // ---------- проверка хода игрока ----------
 // board — массив N*N из null или {l,b}; place — [{i,l,b}] новые фишки.
+// free — правила Эрудита: за ход можно выложить несколько слов в разных местах поля,
+// каждая группа новых букв должна касаться букв на поле. Без free — все буквы хода в один ряд.
 // Ответ: {ok, err, words:[{w,s}], score, bingo} — words со счётом каждого слова
-function evaluate(board,place,dict){
+function evaluate(board,place,dict,free){
   const {N,BONUS,CENTER}=layout(sizeOf(board));
   if(!place.length)return{ok:false,err:'Выложите буквы на поле'};
   const at=new Map(place.map(p=>[p.i,p]));
   if(at.size!==place.length)return{ok:false,err:'Две фишки в одной клетке'};
   for(const p of place)if(board[p.i])return{ok:false,err:'Клетка уже занята'};
   const get=i=>at.get(i)||board[i];
-  const xs=place.map(p=>p.i%N),ys=place.map(p=>p.i/N|0);
-  const row=ys.every(y=>y===ys[0]),col=xs.every(x=>x===xs[0]);
-  if(!row&&!col)return{ok:false,err:'Буквы должны стоять в один ряд'};
   const empty=board.every(t=>!t);
   if(empty){
     if(!at.has(CENTER))return{ok:false,err:'Первое слово должно пройти через звезду в центре'};
     if(place.length<2)return{ok:false,err:'Первое слово — хотя бы из двух букв'};
   }
+  const wordAt=(i,s)=>{ // слово через клетку i в направлении s (1 — вдоль строки, N — по столбцу)
+    const lineOk=(a,b)=>s===1?(a/N|0)===(b/N|0):true;
+    let a=i;while(true){const b=a-s;if(b<0||!lineOk(a,b)||!get(b))break;a=b}
+    const cells=[];let c=a;while(c<N*N&&lineOk(a,c)&&get(c)){cells.push(c);c+=s}
+    return cells;
+  };
+  if(free)return score(freeWords());
+  const xs=place.map(p=>p.i%N),ys=place.map(p=>p.i/N|0);
+  const row=ys.every(y=>y===ys[0]),col=xs.every(x=>x===xs[0]);
+  if(!row&&!col)return{ok:false,err:'Буквы должны стоять в один ряд'};
   // направление основного слова; одна фишка — смотрим, где у неё соседи
   let dir=row&&!col?1:col&&!row?N:0;
   if(!dir){const i=place[0].i,x=i%N;dir=(x>0&&board[i-1])||(x<N-1&&board[i+1])?1:N}
@@ -89,33 +98,43 @@ function evaluate(board,place,dict){
   // без пропусков между новыми фишками
   const idx=place.map(p=>p.i).sort((a,b)=>a-b);
   for(let i=idx[0];i<=idx[idx.length-1];i+=step)if(!get(i))return{ok:false,err:'Между буквами не должно быть пустых клеток'};
-  const wordAt=(i,s)=>{ // слово через клетку i в направлении s (1 — вдоль строки, N — по столбцу)
-    const lineOk=(a,b)=>s===1?(a/N|0)===(b/N|0):true;
-    let a=i;while(true){const b=a-s;if(b<0||!lineOk(a,b)||!get(b))break;a=b}
-    const cells=[];let c=a;while(c<N*N&&lineOk(a,c)&&get(c)){cells.push(c);c+=s}
-    return cells;
-  };
   const words=[];
   const main=wordAt(idx[0],step);
   if(main.length>=2)words.push(main);
   for(const p of place){const w=wordAt(p.i,step===1?N:1);if(w.length>=2)words.push(w)}
   if(!words.length)return{ok:false,err:'Слово — хотя бы из двух букв'};
   if(!empty&&!words.some(w=>w.some(i=>board[i])))return{ok:false,err:'Слово должно примыкать к буквам на поле'};
-  const res=[],bad=[];let total=0;
-  for(const cells of words){
-    const w=cells.map(i=>get(i).l).join('');
-    if(!dict.has(w))bad.push(w);
-    let s=0,mul=1;
-    for(const i of cells){
-      const t=get(i);let v=tileVal(t);
-      if(at.has(i)){const B=BONUS[i];if(B==='L2')v*=2;else if(B==='L3')v*=3;else if(B==='W2')mul*=2;else if(B==='W3')mul*=3}
-      s+=v;
-    }
-    res.push({w,s:s*mul,cells});total+=s*mul;
+  return score(words);
+  // правила Эрудита: все слова через новые буквы в обе стороны; каждая новая буква связана
+  // (через занятые клетки) с буквами на поле, а в первый ход — со звездой в центре
+  function freeWords(){
+    const nb=i=>{const x=i%N,r=[];if(x>0)r.push(i-1);if(x<N-1)r.push(i+1);if(i>=N)r.push(i-N);if(i+N<N*N)r.push(i+N);return r};
+    const seen=new Set(),q=empty?[CENTER]:board.flatMap((t,i)=>t?[i]:[]);q.forEach(i=>seen.add(i));
+    while(q.length){const i=q.pop();for(const j of nb(i))if(!seen.has(j)&&get(j)){seen.add(j);q.push(j)}}
+    const lost=place.filter(p=>!seen.has(p.i));
+    if(lost.length)return{ok:false,err:empty?'Все буквы первого хода должны быть связаны со звездой в центре':(lost.length>1?'Буквы ':'Буква ')+lost.map(p=>p.l.toUpperCase()).join(', ')+(lost.length>1?' не касаются':' не касается')+' слов на поле'};
+    const words=[],keys=new Set();
+    for(const p of place)for(const s of [1,N]){const w=wordAt(p.i,s);if(w.length<2)continue;const k=w[0]+':'+s;if(!keys.has(k)){keys.add(k);words.push(w)}}
+    return words;
   }
-  const bingo=place.length===C;if(bingo)total+=BINGO;
-  if(bad.length)return{ok:false,err:(bad.length>1?'Нет в словаре: ':'Нет в словаре: ')+bad.map(w=>w.toUpperCase()).join(', '),bad,words:res,score:total};
-  return{ok:true,words:res,score:total,bingo};
+  function score(words){
+    if(!Array.isArray(words))return words;
+    const res=[],bad=[];let total=0;
+    for(const cells of words){
+      const w=cells.map(i=>get(i).l).join('');
+      if(!dict.has(w))bad.push(w);
+      let s=0,mul=1;
+      for(const i of cells){
+        const t=get(i);let v=tileVal(t);
+        if(at.has(i)){const B=BONUS[i];if(B==='L2')v*=2;else if(B==='L3')v*=3;else if(B==='W2')mul*=2;else if(B==='W3')mul*=3}
+        s+=v;
+      }
+      res.push({w,s:s*mul,cells});total+=s*mul;
+    }
+    const bingo=place.length===C;if(bingo)total+=BINGO;
+    if(bad.length)return{ok:false,err:'Нет в словаре: '+bad.map(w=>w.toUpperCase()).join(', '),bad,words:res,score:total};
+    return{ok:true,words:res,score:total,bingo};
+  }
 }
 
 // ---------- бот: все возможные ходы (алгоритм с «якорями» и проверкой поперечных слов) ----------

@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=27">
+<link rel="stylesheet" href="common.css?v=28">
 <style>
 main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px 6px 8px}
 #gw{flex:none;border-radius:10px;overflow:hidden;max-width:100%}
@@ -169,8 +169,8 @@ nav.bk{grid-template-columns:repeat(4,minmax(0,1fr))}
     <button class="go" data-close style="width:100%">Закрыть</button>
   </div>
 </div>
-<script src="common.js?v=27"></script>
-<script src="bukvo-engine.js?v=2"></script>
+<script src="common.js?v=28"></script>
+<script src="bukvo-engine.js?v=3"></script>
 <script src="bukvo-net.js?v=3"></script>
 <script>
 {
@@ -202,7 +202,7 @@ function record(done){
 function fresh(n,size){
   const bag=B.newBag(undefined,size);
   return{size,board:new Array(size*size).fill(null),bag,racks:Array.from({length:n},()=>bag.splice(0,B.C)),score:new Array(n).fill(0),mv:new Array(n).fill(0),
-    turn:0,passes:0,over:false,log:[],last:[]};
+    turn:0,passes:0,over:false,log:[],last:[],free:1};
 }
 function newGame(n){
   if(n===3){openFriends();return}
@@ -259,7 +259,7 @@ function over(){
 
 // ---------- ход человека ----------
 const placed=()=>pend.map(p=>({i:p.i,l:p.l,b:p.b}));
-function check(){return pend.length?B.evaluate(S.board,placed(),D):null}
+function check(){return pend.length?B.evaluate(S.board,placed(),D,!!S.free):null} // free — правила Эрудита (новые партии)
 function commit(){
   if(!human()||!pend.length)return;
   const e=check();
@@ -685,7 +685,7 @@ mountUI({
 // Словарь грузится один раз; потом лежит в кэше приложения и работает без интернета
 function loadDict(){
   $('wait').hidden=false;$('wait').textContent='Загружаю словарь…';
-  fetch('bukvograd-words.txt?v=1').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
+  fetch('bukvograd-words.txt?v=2').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{
     D=new B.Dict(t);$('wait').hidden=true;
     if(route())return;
     const n=takeNewHash();

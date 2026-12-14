@@ -19,6 +19,12 @@ for w,tag,nf,pid,idx in m.dictionary.iter_known_words():
   if 'nomn' not in g or g&BAD or OBSC.search(w):continue
   w=w.replace('ё','е')
   if re.fullmatch('[а-я]{2,15}',w) and w not in BRANDS:words.add(w)
+# добавочные слова из extra.txt (по одному в строке, # — комментарий)
+for x in open(__file__.rsplit('/',1)[0]+'/extra.txt',encoding='utf-8'):
+  x=x.strip().lower().replace('ё','е')
+  if x and not x.startswith('#'):
+    assert re.fullmatch('[а-я]{2,15}',x),x
+    words.add(x)
 out=[];prev=''
 for x in sorted(words):
   k=0
