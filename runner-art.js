@@ -144,7 +144,8 @@ function scene(c,g,s,now,acc,fr){
     else if(m===R.HIDDEN&&g.revealed)ladder(c,X,Y,s,glow);
     if(g.gold.has(i))gold(c,X,Y,s,now);
   }
-  const [px,py]=pos(g.p);
+  let [px,py]=pos(g.p);
+  if(g.p.sT>0){const k=Math.max(0,g.p.sT-fr)/R.T.SNAP;px+=g.p.sdx*k;py+=g.p.sdy*k} // притягивание к клетке — плавно
   for(const q of g.guards){
     if(q.gone)continue;
     const [x,y]=pos(q),sh=q.trap>0&&q.trap<20?Math.sin(now/40)*s*.04:0;

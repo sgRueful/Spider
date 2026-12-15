@@ -86,9 +86,9 @@ body.touch #pad{display:flex}
   </div>
 </div>
 <script src="common.js?v=31"></script>
-<script src="runner-engine.js?v=1"></script>
+<script src="runner-engine.js?v=2"></script>
 <script src="runner-levels.js?v=1"></script>
-<script src="runner-art.js?v=3"></script>
+<script src="runner-art.js?v=4"></script>
 <script>
 {
 // «Runner»: собрать всё золото, уйти от стражей, подняться по появившейся лестнице наверх.
@@ -195,18 +195,19 @@ addEventListener('keyup',e=>{
 addEventListener('blur',()=>{held.keys=[];held.dig=0});
 // крестовина: направление — по углу от центра, палец можно вести не отрывая
 const dpad=$('dpad');let padId=null;
+const cap=(el,e)=>{try{el.setPointerCapture(e.pointerId)}catch(_){}}; // палец уже отпущен — не страшно
 function padDir(e){
   const r=dpad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
   if(Math.hypot(x,y)<r.width*.12)return null;
   return Math.abs(x)>Math.abs(y)?(x>0?'R':'L'):(y>0?'D':'U');
 }
 function padShow(){dpad.querySelectorAll('i').forEach(i=>i.classList.toggle('on',held.pad===i.className.charAt(0).toUpperCase()));document.querySelectorAll('#digs button').forEach(b=>b.classList.toggle('on',+b.dataset.d===held.dig))}
-dpad.addEventListener('pointerdown',e=>{e.preventDefault();padId=e.pointerId;dpad.setPointerCapture(e.pointerId);held.pad=padDir(e);if(held.pad)press(held.pad,0);padShow()});
+dpad.addEventListener('pointerdown',e=>{e.preventDefault();padId=e.pointerId;cap(dpad,e);held.pad=padDir(e);if(held.pad)press(held.pad,0);padShow()});
 dpad.addEventListener('pointermove',e=>{if(e.pointerId!==padId)return;const d=padDir(e);if(d!==held.pad){held.pad=d;if(d)press(d,0);padShow()}});
 const padUp=e=>{if(e.pointerId!==padId)return;padId=null;held.pad=null;padShow()};
 dpad.addEventListener('pointerup',padUp);dpad.addEventListener('pointercancel',padUp);dpad.addEventListener('lostpointercapture',padUp);
 document.querySelectorAll('#digs button').forEach(b=>{
-  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.dig=+b.dataset.d;press(null,held.dig);padShow()});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();cap(b,e);held.dig=+b.dataset.d;press(null,held.dig);padShow()});
   const up=()=>{if(held.dig===+b.dataset.d)held.dig=0;padShow()};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
 });

@@ -10,7 +10,8 @@ const TICK=50;
 const T={RUN:4,CLIMB:4,FALL:3,DIG:6,       // герой
   GRUN:7,GCLIMB:8,GFALL:4,                    // стражи — медленнее героя
   HOLE:150,FILL:24,                           // яма открыта 7,5 с, потом 1,2 с зарастает
-  TRAP:60,RESPAWN:50,DEAD:30};                // страж сидит в яме 3 с; погибший появляется на месте старта через 2,5 с
+  TRAP:60,RESPAWN:50,DEAD:30,
+  SNAP:2};                                    // притягивание к клетке: фигурка доезжает до неё за 2 тика                // страж сидит в яме 3 с; погибший появляется на месте старта через 2,5 с
 const EMPTY=0,BRICK=1,STONE=2,LADDER=3,ROPE=4,HIDDEN=5;
 const CH={' ':EMPTY,'#':BRICK,'=':STONE,'H':LADDER,'-':ROPE,'S':HIDDEN,'$':EMPTY,'P':EMPTY,'E':EMPTY};
 
@@ -64,9 +65,9 @@ G.move=function(e,x,y,dur,act){e.tx=x;e.ty=y;e.t=dur;e.dur=dur;e.act=act;if(x!==
 // положение для рисования: от клетки (x,y) к (tx,ty)
 G.pos=function(e){const k=e.t>0?1-e.t/e.dur:0;return[e.x+(e.tx-e.x)*k,e.y+(e.ty-e.y)*k]};
 
-G.canDig=function(d){
-  const p=this.p,x=p.x+d,y=p.y;
-  if(!this.brick(x,y+1)||this.rope(p.x,p.y))return false;
+G.canDig=function(d,cx,cy){
+  const p=this.p,X=cx==null?p.x:cx,y=cy==null?p.y:cy,x=X+d;
+  if(!this.brick(x,y+1)||this.rope(X,y))return false;
   const t=this.tile(x,y);
   if(t!==EMPTY||this.gold.has(y*this.W+x))return false;
   return!this.guardAt(x,y)&&!this.guardAt(x,y+1);
@@ -85,6 +86,27 @@ G.heroIdle=function(){
     if(p.ladder(x,y)||p.ladder(x,y+1)){p.move(e,x,y+1,T.CLIMB,'climb');return}
     if(p.rope(x,y)){p.move(e,x,y+1,T.FALL,'fall');return}}}
   e.act=p.rope(x,y)?'hang':p.ladder(x,y)?'ladder':'stand';
+};
+// Примагничивание: на бегу нажали «копать» или «вверх/вниз» у лестницы — герой не ждёт конца шага,
+// а притягивается к ближней клетке (меньше половины шага — назад, больше — вперёд) и сразу делает своё.
+// Копать: если из ближней клетки нельзя, а из дальней можно — из дальней. Лестница — только ближняя клетка.
+G.trySnap=function(){
+  const p=this,e=p.p,inp=p.input;
+  if(e.act==='fall'||e.act==='dig')return;
+  const flat=e.ty===e.y&&e.tx!==e.x;          // к лестнице притягиваем только на бегу по горизонтали
+  if(!inp.dig&&!(flat&&(inp.dir==='U'||inp.dir==='D')))return;
+  const k=1-e.t/e.dur,from={x:e.x,y:e.y,back:true},to={x:e.tx,y:e.ty,back:false};
+  const near=k<.5?from:to,far=k<.5?to:from;
+  const ok=c=>c.back||p.support(c.x,c.y,null);
+  let c=null;
+  if(inp.dig)c=[near,far].find(c=>ok(c)&&p.canDig(inp.dig,c.x,c.y));
+  else if(inp.dir==='U')c=ok(near)&&p.ladder(near.x,near.y)&&p.pass(near.x,near.y-1)&&near;
+  else c=ok(near)&&(p.ladder(near.x,near.y)||p.ladder(near.x,near.y+1))&&p.pass(near.x,near.y+1)&&near;
+  if(!c)return;
+  const [px,py]=p.pos(e);
+  e.sdx=px-c.x;e.sdy=py-c.y;e.sT=T.SNAP;   // для рисования: доехать от того места, где фигурка видна сейчас
+  if(c.back){e.tx=e.x;e.ty=e.y;e.t=0}
+  else{e.t=0;p.heroArrive()}               // вперёд — как будто добежал: золото, лестница наверх, выход
 };
 G.heroArrive=function(){
   const p=this,e=p.p;
@@ -165,6 +187,9 @@ G.step=function(){
     for(const g of this.guards)if(!g.gone&&g.x===x&&g.y===y)this.killGuard(g);
   }
   // герой
+  if(p.sT>0)p.sT--;
+  if(p.t>0)this.trySnap();
+  if(this.state!=='play')return;
   if(p.t>0){p.t--;if(p.t===0)this.heroArrive()}
   if(this.state!=='play')return;
   if(p.t===0)this.heroIdle();
