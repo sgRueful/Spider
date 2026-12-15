@@ -1,20 +1,23 @@
 // Общая часть игр: игроки, статистика, отправка в Supabase, окна, настройки и вид карт.
 // Подключается до скрипта страницы: index.html — главный экран, spider.html — «Паук», freecell.html — FreeCell, mines.html — «Сапёр»,
-// sokoban.html — «Сокобан», bukvograd.html — «Буквоград».
+// sokoban.html — «Сокобан», runner.html — «Runner», bukvograd.html — «Буквоград».
 
 // Подключение к Supabase: адрес проекта и публичный ключ (publishable / anon).
 const SUPA={url:'https://wfqnlssvxtpenboyuiqb.supabase.co',key:'sb_publishable_RXr0_ubNcTTry2xy-PUmmQ_72w5QWUe'};
 
 // sec — раздел главного экрана: cards — пасьянсы, solo — Solo Leveling, friends — Leveling with friends
-const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'},sokoban:{page:'sokoban.html',name:'Сокобан',sec:'solo'},bukvograd:{page:'bukvograd.html',name:'Буквоград',sec:'friends'}};
+const GAMES={spider:{page:'spider.html',name:'Паук',sec:'cards'},freecell:{page:'freecell.html',name:'FreeCell',sec:'cards'},mines:{page:'mines.html',name:'Сапёр',sec:'solo'},sokoban:{page:'sokoban.html',name:'Сокобан',sec:'solo'},runner:{page:'runner.html',name:'Runner',sec:'solo'},bukvograd:{page:'bukvograd.html',name:'Буквоград',sec:'friends'}};
 const HUB='./';
-const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1',sokoban:'sokoban-save-v1',bukvograd:'bukvograd-save-v1'};
+const SAVEKEYS={spider:'spider-save-v1',freecell:'freecell-save-v1',mines:'mines-save-v1',sokoban:'sokoban-save-v1',runner:'runner-save-v1',bukvograd:'bukvograd-save-v1'};
 const PKEY='spider-players-v1',GKEY='spider-games-v1',QKEY='spider-queue-v1',LASTKEY='solitaire-last',AKEY='spider-alias-v1';
 const LV={1:'1 масть',2:'2 масти',4:'4 масти'};
 // «Сапёр»: уровень хранится в поле suits (1, 2, 4), как число мастей у «Паука»
 const ML={1:{name:'Новичок',w:9,h:9,m:10},2:{name:'Любитель',w:16,h:16,m:40},4:{name:'Профи',w:30,h:16,m:99}};
 // «Сокобан»: наборы уровней (номер набора — в поле suits), в каждом SK_N уровней; рекорд — самый дальний пройденный уровень
 const SKS={1:'Разминка',2:'Склад',4:'Мастер'},SK_N=20;
+// «Runner»: так же — набор в suits, номер уровня в score, попытки в moves. RN_SETS — наборы, которые уже есть
+const RNS={1:'Разминка',2:'Шахта',4:'Мастер'},RN_N=10,RN_SETS=[1];
+const LVN={sokoban:SK_N,runner:RN_N}; // уровней в наборе
 // «Буквоград»: в suits — уровень бота (3 — партия с друзьями по сети), в score — очки игрока
 const BK={1:'Новичок',2:'Знаток',4:'Мастер'};
 const VARIANTS=[
@@ -24,11 +27,12 @@ const VARIANTS=[
   {k:'freecell:4',game:'freecell',suits:4,label:'FreeCell',short:'FreeCell'},
   ...[1,2,4].map(n=>({k:'mines:'+n,game:'mines',suits:n,label:'Сапёр · '+ML[n].name,short:'Сапёр · '+ML[n].name.toLowerCase()})),
   ...[1,2,4].map(n=>({k:'sokoban:'+n,game:'sokoban',suits:n,label:'Сокобан · '+SKS[n],short:'Сокобан · '+SKS[n].toLowerCase()})),
+  ...RN_SETS.map(n=>({k:'runner:'+n,game:'runner',suits:n,label:'Runner · '+RNS[n],short:'Runner · '+RNS[n].toLowerCase()})),
   ...[1,2,4].map(n=>({k:'bukvograd:'+n,game:'bukvograd',suits:n,label:'Буквоград · бот-'+BK[n].toLowerCase(),short:'Буквоград · '+BK[n].toLowerCase()})),
   {k:'bukvograd:3',game:'bukvograd',suits:3,label:'Буквоград · с друзьями',short:'Буквоград · друзья'}
 ];
 // Чем меряется рекорд: score — больше очков, moves — меньше ходов, time — быстрее, level — дальше пройденный уровень (score)
-const BEST={spider:'score',freecell:'moves',mines:'time',sokoban:'level',bukvograd:'score'};
+const BEST={spider:'score',freecell:'moves',mines:'time',sokoban:'level',runner:'level',bukvograd:'score'};
 const $=id=>document.getElementById(id);
 
 function lsGet(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(_){return d}}
@@ -209,6 +213,19 @@ sokoban:{t:'Сокобан',h:`<p class="lead">Вы — кладовщик на 
 </ul>`,ctl:`<li><b>Смахивание</b> по полю, стрелки или WASD — шаг в эту сторону.</li>
 <li><b>Нажатие</b> на свободную клетку — кладовщик сам дойдёт туда; на ящик рядом с ним — толкнёт его.</li>
 <li><b>Отменить</b> (или Z) — шаг назад, <b>Заново</b> (или R) — уровень сначала.</li>`},
+runner:{t:'Runner',h:`<p class="lead">Вы — искатель сокровищ в подземелье. Соберите всё золото и уйдите наверх, не попавшись стражам.</p>
+<ul>
+<li>Герой бегает по полу, лазает по <b>лестницам</b> и перебирается по <b>перекладинам</b>, держась руками. С перекладины можно спрыгнуть вниз. Если под ногами пусто — падает.</li>
+<li><b>Кирпичный пол</b> можно прокопать слева или справа от себя (камень — нельзя). Через несколько секунд яма зарастает: кто в ней остался — погибает.</li>
+<li><b>Стражи</b> гонятся за героем. Страж, упавший в яму, застревает и отдаёт золото, если нёс; по голове застрявшего стража можно пройти. Вылезает он через пару секунд. Если яма заросла вместе со стражем — он появится снова на своём месте.</li>
+<li>Стражи подбирают золото по пути и потом бросают где-нибудь.</li>
+<li>Когда собрано всё золото, появляется <b>лестница наверх</b>. Поднимитесь по ней до самого верха — уровень пройден.</li>
+<li>Попался стражу или замуровало в яме — уровень начинается сначала, а счётчик попыток растёт. Жизней нет: пробовать можно сколько угодно.</li>
+<li>Следующий уровень открывается, когда пройден предыдущий. Рекорд — самый дальний пройденный уровень набора; для каждого уровня запоминаются лучшее время и число попыток.</li>
+</ul>`,ctl:`<li>На телефоне: <b>крестовина</b> слева (палец можно вести, не отрывая) и две кнопки <b>«копать»</b> справа — слева и справа от героя.</li>
+<li>На компьютере: <b>стрелки</b> или WASD — идти, <b>Z</b> и <b>X</b> — копать слева и справа.</li>
+<li>Уровень ждёт первого нажатия. <b>Пауза</b> (пробел или P) — остановить; игра сама встаёт на паузу, если свернуть приложение.</li>
+<li><b>Заново</b> (R) — уровень сначала, это тоже попытка.</li>`},
 bukvograd:{t:'Буквоград',h:`<p class="lead">Составляйте слова из своих 7 букв на поле, как в кроссворде, и набирайте очки. Побеждает тот, у кого больше очков.</p>
 <ul>
 <li>Слова — <b>нарицательные существительные в начальной форме</b>: КОТ, НОЖНИЦЫ, КОФЕ. Имён, названий и сокращений нет. Ё пишется как Е.</li>
@@ -356,7 +373,7 @@ function api(path,opt){
 const post=(t,rows)=>api(t+'?on_conflict=id',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});
 // Запись выбрасывается, только если она сама испорчена (нарушает проверки таблицы).
 // Любая другая ошибка — запись остаётся в очереди до следующей попытки.
-const NEWGAMES=['mines','sokoban','bukvograd'];
+const NEWGAMES=['mines','sokoban','runner','bukvograd'];
 const broken=e=>['23514','22P02','23502','22001','22003'].includes(e.code);
 let syncing=false;
 async function sync(){
@@ -411,6 +428,9 @@ function mountUI(hooks){
     </div></div>
     <div class="grp" data-sec="solo"><h4>Сокобан</h4><div class="lv">
       ${[1,2,4].map(n=>`<button data-g="sokoban" data-s="${n}"><b class="sz">${'▪'.repeat(n===4?3:n)}</b><span>${SKS[n]}</span><small></small></button>`).join('')}
+    </div></div>
+    <div class="grp" data-sec="solo"><h4>Runner</h4><div class="lv${RN_SETS.length===1?' one':''}">
+      ${RN_SETS.map(n=>`<button data-g="runner" data-s="${n}"><b class="sz">${'▪'.repeat(n===4?3:n)}</b><span>${RNS[n]}</span><small></small></button>`).join('')}
     </div></div>
     <div class="grp" data-sec="friends"><h4>Буквоград — против бота</h4><div class="lv">
       ${[1,2,4].map(n=>`<button data-g="bukvograd" data-s="${n}"><b class="sz">${'★'.repeat(n===4?3:n)}</b><span>${BK[n]}</span><small></small></button>`).join('')}
@@ -527,7 +547,7 @@ function openDlg(opts){
   document.querySelectorAll('#dlg .lv button').forEach(b=>{
     const k=b.dataset.g+':'+b.dataset.s,r=st[k];
     b.classList.toggle('sel',k===opts.current);
-    b.querySelector('small').textContent=BEST[b.dataset.g]==='level'?(r.best?`пройдено ${r.best} из ${SK_N}`:'ещё не начат'):r.wins?`побед ${r.wins} · рекорд ${bestText(b.dataset.g,r.best)}`:'побед пока нет';
+    b.querySelector('small').textContent=BEST[b.dataset.g]==='level'?(r.best?`пройдено ${r.best} из ${LVN[b.dataset.g]}`:'ещё не начат'):r.wins?`побед ${r.wins} · рекорд ${bestText(b.dataset.g,r.best)}`:'побед пока нет';
   });
 }
 function closeDlg(){$('dlg').hidden=true}
@@ -595,7 +615,7 @@ function drawMe(){
   table(summary(list),SUPA.url?'Загружаю статистику со всех устройств…':'');
   const last=list.slice(-10).reverse();
   $('meLast').innerHTML=last.length?last.map(g=>{const v=VARIANTS.find(x=>x.k===vkey(g))||VARIANTS[0];
-    const res=v.game==='bukvograd'?`${g.won?'победа':'поражение'}, ${g.score} ${plural(g.score,'очко','очка','очков')}`:!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':BEST[v.game]==='level'?`уровень ${g.score}, ${g.moves} ${plural(g.moves,'ход','хода','ходов')}`:'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
+    const res=v.game==='bukvograd'?`${g.won?'победа':'поражение'}, ${g.score} ${plural(g.score,'очко','очка','очков')}`:!g.won?(v.game==='mines'?'не вышло':'не доиграна'):BEST[v.game]==='time'?'победа':BEST[v.game]==='level'?`уровень ${g.score}, `+(v.game==='runner'?`${g.moves} ${plural(g.moves,'попытка','попытки','попыток')}`:`${g.moves} ${plural(g.moves,'ход','хода','ходов')}`):'победа, '+bestText(v.game,BEST[v.game]==='moves'?g.moves:g.score);
     return`<li><span>${dt(g.finished_at)} · ${v.label}</span><span>${res} · ${fmt(g.seconds)}</span></li>`}).join(''):'<li><span>Пока нет законченных партий</span></li>';
   if(!SUPA.url||!SUPA.key||!pid)return;
   (async()=>{

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Family Game Center</title>
-<meta name="description" content="Family Game Center: семейные игры. Пасьянсы «Паук» и FreeCell, «Сапёр», «Сокобан» и «Буквоград». Работает без интернета.">
+<meta name="description" content="Family Game Center: семейные игры. Пасьянсы «Паук» и FreeCell, «Сапёр», «Сокобан», Runner и «Буквоград». Работает без интернета.">
 <meta name="theme-color" content="#26080f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="common.css?v=30">
+<link rel="stylesheet" href="common.css?v=31">
 <style>
 body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--felt2),var(--felt) 55%,var(--bar)) no-repeat var(--bar)} /* градиент на первый экран, дальше ровный тёмный — без стыка при прокрутке */
 .hub header{background:none;width:100%;max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
@@ -35,6 +35,8 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
 .sk i.b::before{content:"";position:absolute;inset:3px;border-radius:4px;background:linear-gradient(180deg,#d9a566,#a8743c);box-shadow:inset 0 0 0 2px rgba(70,38,12,.45)}
 .sk i.b.g::before{background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#000));box-shadow:0 0 8px var(--acc)}.sk i.b.g::after{display:none}
 .sk i.p::before{content:"";position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8ee,#e9dccb 60%,#c9b9a4);box-shadow:0 0 0 2px var(--acc)}
+.rn{display:grid;place-items:center}
+.rn canvas{display:block;width:100%;height:100%}
 .bw{display:grid;place-content:center;grid-template-columns:repeat(7,28px);grid-auto-rows:28px;gap:2px}
 .bw i{border-radius:6px;background:rgba(255,255,255,.07);display:grid;place-items:center;font:800 16px/1 system-ui,sans-serif;font-style:normal}
 .bw i.a{background:#5d9cbf}.bw i.b{background:#2f6ea3}.bw i.c{background:#c77a8c}.bw i.d{background:#b8432f}
@@ -116,6 +118,17 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
         <div class="lvls" id="nSk"><button data-s="1">Разминка</button><button data-s="2">Склад</button><button data-s="4">Мастер</button></div>
       </div>
     </article>
+    <article class="tile">
+      <div class="art rn"><canvas id="aRn"></canvas></div>
+      <h2>Runner</h2>
+      <p class="desc">Соберите золото в подземелье и уйдите наверх. Стражей можно заманить в яму — копайте пол прямо перед ними.</p>
+      <p class="st" id="sRn"></p>
+      <div class="acts">
+        <button class="go" id="cRn" hidden>Продолжить</button>
+        <p class="cap">Наборы уровней</p>
+        <div class="lvls" id="nRn"><button data-s="1">Разминка</button><button data-s="2" disabled>Шахта · скоро</button><button data-s="4" disabled>Мастер · скоро</button></div>
+      </div>
+    </article>
   </section>
   <div class="sech"><img src="sections/friends.webp" alt="" class="secimg tilt"><h2 class="sec">Leveling with friends</h2></div>
   <section class="games one">
@@ -138,7 +151,9 @@ body.hub{overflow-y:auto;background:radial-gradient(130% 70% at 50% 0%,var(--fel
     <button id="bSet">Настройки</button>
   </section>
 </div>
-<script src="common.js?v=30"></script>
+<script src="common.js?v=31"></script>
+<script src="runner-engine.js?v=1"></script>
+<script src="runner-art.js?v=1"></script>
 <script src="bukvo-engine.js?v=4"></script>
 <script src="bukvo-net.js?v=4"></script>
 <script src="bukvo-new.js?v=2"></script>
@@ -172,6 +187,10 @@ $('aSk').innerHTML=[...SK].map(ch=>`<i class="${{'#':'w','.':'g','$':'b','*':'b 
 const BW=['d.Б..a.','СЛОВО.c','.aР.b..','c..a..d'].join('');
 $('aBk').innerHTML=[...BW].map(ch=>ch==='.'?'<i></i>':'abcd'.includes(ch)?`<i class="${ch}"></i>`:`<i class="t">${ch}</i>`).join('');
 const bkLevel=()=>BK[lsGet('bukvograd-level',2)]?lsGet('bukvograd-level',2):2;
+// Картинка «Runner»: кусочек подземелья, нарисованный так же, как в игре
+const RNMINI=['   $  H  -----$','######H  E   ##','  $   H########',' P    H  $     ','#####==########'];
+function rnArt(){const c=$('aRn');c.style.width='100%';c.style.height='100%';RNART.mini(c,RNMINI,getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#f29c86')}
+function rnDone(set){return Object.keys((lsGet('runner-prog-v1:'+(P.cur||''),{}).done||{})[set]||{}).length}
 function skDone(set){return Object.keys((lsGet('sokoban-prog-v1:'+(P.cur||''),{}).done||{})[set]||{}).length}
 
 function saved(game){const sv=lsGet(saveKey(game),null);return sv&&sv.S&&!sv.S.won&&!sv.S.lost&&!sv.S.over&&(sv.S.moves>0||Array.isArray(sv.S.mv)&&sv.S.mv.some(x=>x>0))?sv.S:null} // в Буквограде ходы считает mv[]
@@ -182,13 +201,15 @@ function line(k){
 }
 function draw(){
   updChip();
-  const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines'),sk=saved('sokoban'),bk=saved('bukvograd');
-  $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;$('cSk').hidden=!sk;$('cBk').hidden=!bk;
+  const sp=saved('spider'),fc=saved('freecell'),mn=saved('mines'),sk=saved('sokoban'),rn=saved('runner'),bk=saved('bukvograd');
+  $('cSp').hidden=!sp;$('cFc').hidden=!fc;$('cMn').hidden=!mn;$('cSk').hidden=!sk;$('cRn').hidden=!rn;$('cBk').hidden=!bk;
   if(bk)$('cBk').textContent=`Продолжить · бот-${BK[bk.n].toLowerCase()}${bk.size&&bk.size!==15?`, ${bk.size}×${bk.size}`:''}, ${bk.score[0]} : ${bk.score[1]}`;
   const bkN=bk?bk.n:bkLevel();
   $('sBk').innerHTML=line('bukvograd:'+bkN)+` <small>(бот-${BK[bkN].toLowerCase()})</small>`;
   if(sk)$('cSk').textContent=`Продолжить · ${sk.set==='c'?'свой набор':SKS[sk.set]}, уровень ${sk.n}`;
   $('sSk').innerHTML='Пройдено: '+[1,2,4].map(n=>`${SKS[n].toLowerCase()} <b>${skDone(n)}</b>`).join(', ')+` <small>из ${SK_N}</small>`;
+  if(rn)$('cRn').textContent=`Продолжить · ${RNS[rn.set]}, уровень ${rn.n}`;
+  $('sRn').innerHTML='Пройдено: '+RN_SETS.map(n=>`${RNS[n].toLowerCase()} <b>${rnDone(n)}</b>`).join(', ')+` <small>из ${RN_N}</small>`;
   if(sp)$('cSp').textContent=`Продолжить · ${LV[sp.n]}, ${sp.moves} ${plural(sp.moves,'ход','хода','ходов')}`;
   if(fc)$('cFc').textContent=`Продолжить · ${fc.moves} ${plural(fc.moves,'ход','хода','ходов')}, ${fmt(fc.time)}`;
   if(mn)$('cMn').textContent=`Продолжить · ${ML[mn.n].name}, ${fmt(mn.time)}`;
@@ -204,6 +225,7 @@ document.querySelectorAll('#nSp button').forEach(b=>b.onclick=()=>go('spider',+b
 $('nFc').onclick=()=>go('freecell',4);
 $('cMn').onclick=()=>go('mines');
 $('cSk').onclick=()=>go('sokoban');
+$('cRn').onclick=()=>go('runner');
 $('cBk').onclick=()=>go('bukvograd');
 // новая партия — экран настроек прямо здесь (bukvo-new.js); в игру — только после «Начать»
 $('nBk').onclick=()=>BNEW.open({onBot:n=>go('bukvograd',n),onNet:id=>{location.href='bukvograd.html#g='+id}});
@@ -220,6 +242,7 @@ async function nets(){
 }
 $('bkNets').onclick=e=>{const b=e.target.closest('button[data-id]');if(b)location.href='bukvograd.html#g='+b.dataset.id};
 document.querySelectorAll('#nSk button').forEach(b=>b.onclick=()=>go('sokoban',+b.dataset.s));
+document.querySelectorAll('#nRn button').forEach(b=>b.onclick=()=>go('runner',+b.dataset.s));
 document.querySelectorAll('#nMn button').forEach(b=>b.onclick=()=>{lsSet(MNKEY,+b.dataset.s);go('mines',+b.dataset.s)});
 document.querySelectorAll('.more button[data-t]').forEach(b=>b.onclick=()=>openPnl(b.dataset.t));
 $('bSet').onclick=openSet;
@@ -228,18 +251,19 @@ addEventListener('keydown',e=>{overlayKey(e)});
 webPattern();
 mountUI({
   game:'hub',
-  variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider'),mn=saved('mines');return l==='freecell'?'freecell:4':l==="mines"?"mines:"+(mn?mn.n:mnLevel()):l==='sokoban'?'sokoban:'+((saved('sokoban')||{}).set>0?saved('sokoban').set:1):l==='bukvograd'?'bukvograd:'+((saved('bukvograd')||{}).n||bkLevel()):'spider:'+(sp?sp.n:4)},
+  variant(){const l=lsGet(LASTKEY,'spider'),sp=saved('spider'),mn=saved('mines');return l==='freecell'?'freecell:4':l==="mines"?"mines:"+(mn?mn.n:mnLevel()):l==='sokoban'?'sokoban:'+((saved('sokoban')||{}).set>0?saved('sokoban').set:1):l==='runner'?'runner:'+((saved('runner')||{}).set||1):l==='bukvograd'?'bukvograd:'+((saved('bukvograd')||{}).n||bkLevel()):'spider:'+(sp?sp.n:4)},
   save(){},
   reload(){draw();nets()},
   newGame(){},
   adopt:draw
 });
-draw();place();nets();
+draw();place();nets();rnArt();
 setInterval(()=>{if(!document.hidden)nets()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)nets()});
 const ro=new ResizeObserver(place);ro.observe($('aSp'));
 addEventListener('pageshow',()=>{draw();nets()});
-addEventListener('lookchange',place);
+addEventListener('lookchange',()=>{place();rnArt()});
+new ResizeObserver(rnArt).observe($('aRn').parentNode);
 
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
