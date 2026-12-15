@@ -54,13 +54,12 @@ function gold(c,x,y,s,t){
 const INK='#f4efe6';
 function hero(c,cx,by,s,pose,ph,f,acc,alpha){
   const sn=Math.sin(ph*TAU),mx=Math.max;
-  if(pose==='ladder'){pose='climb';ph=0}
+  if(pose==='ladder'||pose==='climb')return climber(c,cx,by,s,pose==='climb'?sn:0,alpha);
   if(pose==='rope')pose='hang';
-  const k=pose==='climb'||pose==='hang'?sn:0;
+  const k=pose==='hang'?sn:0;
   // углы от вертикали вниз, плюс — вперёд; [угол бедра или плеча, сгиб колена или локтя]
   const P={
     run:{lean:.14,l:[[.5*sn,.25+.45*mx(0,-sn)],[-.5*sn,.25+.45*mx(0,sn)]],a:[[-.6*sn,.4+.8*mx(0,-sn)],[.6*sn,.4+.8*mx(0,sn)]]},
-    climb:{lean:.05,l:[[.45+.4*k,1.1],[.45-.4*k,1.1]],a:[[2.6+.25*k,.3],[2.6-.25*k,.3]]},
     hang:{lean:0,l:[[.12+.08*k,.2],[-.08+.08*k,.2]],a:[[2.95,0],[3.33,0]]},
     fall:{lean:-.05,l:[[.35,.8],[-.25,.4]],a:[[2.3,.3],[-2.3,-.3]]},
     dig:{lean:.35,l:[[.45,.35],[-.35,.15]],a:[[.95+.35*sn,.45],[.75+.35*sn,.55]]}
@@ -86,6 +85,22 @@ function hero(c,cx,by,s,pose,ph,f,acc,alpha){
     line(.06,h,E);c.lineWidth=.07*s;c.beginPath();c.moveTo(X(E[0]-.13*n[0]),Y(E[1]-.13*n[1]));
     c.quadraticCurveTo(X(E[0]+.06),Y(E[1]+.05),X(E[0]+.13*n[0]),Y(E[1]+.13*n[1]));c.stroke()}
   line(.1,...arms[0]);
+  c.restore();
+}
+// на лестнице — вид со спины: руки в стороны держатся за обе тетивы, ноги на перекладинах.
+// k от -1 до 1 — фаза: одна рука и противоположная нога выше, потом наоборот
+function climber(c,cx,by,s,k,alpha){
+  const X=v=>cx+v*s,Y=v=>by+v*s;
+  c.save();c.globalAlpha=alpha==null?1:alpha;c.strokeStyle=c.fillStyle=INK;c.lineCap='round';c.lineJoin='round';
+  c.translate(cx,by);c.scale(1.12,1.12);c.translate(-cx,-by);
+  c.shadowColor='rgba(0,0,0,.35)';c.shadowBlur=s*.06;c.shadowOffsetY=s*.02;
+  const line=(w,...p)=>{c.lineWidth=w*s;c.beginPath();c.moveTo(X(p[0][0]),Y(p[0][1]));for(const q of p.slice(1))c.lineTo(X(q[0]),Y(q[1]));c.stroke()};
+  for(const d of [-1,1]){const u=d*k; // u>0 — эта сторона выше
+    line(.1,[d*.07,-.6],[d*.22,-.68-.05*u],[d*.25,-.92-.1*u]);
+    line(.12,[d*.06,-.38],[d*.17,-.22-.08*u],[d*.15,-.02-.12*u]);
+  }
+  line(.18,[0,-.36],[0,-.64]);
+  c.beginPath();c.arc(X(0),Y(-.78),.1*s,0,TAU);c.fill();
   c.restore();
 }
 // ---------- страж-тень ----------
