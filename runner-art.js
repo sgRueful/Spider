@@ -1,4 +1,4 @@
-// «Runner»: рисование на canvas. Свой рисунок: подземелье, искатель в каске с фонарём, стражи-тени.
+// «Runner»: рисование на canvas. Свой рисунок: подземелье, герой — белая пиктограмма, стражи-тени.
 // RNART.scene(ctx, g, cs, now, acc) — весь кадр (g — RUNNER.Game, cs — размер клетки в css-пикселях).
 // RNART.mini(canvas, rows) — маленькая картинка для плитки на главной.
 const RNART=(()=>{
@@ -47,46 +47,45 @@ function gold(c,x,y,s,t){
   c.restore();
 }
 
-// ---------- искатель ----------
+// ---------- искатель: белая пиктограмма, как человечек на дорожном знаке ----------
+// Круглая голова отдельно от туловища, толстые линии с круглыми концами, сгибы в коленях и локтях.
+// Дальние рука и нога бледнее — видно, какая нога впереди.
 // pose: stand, run, climb, ladder, hang, rope, fall, dig; ph — фаза шага (0…1); f — куда смотрит (1 вправо, -1 влево)
+const INK='#f4efe6';
 function hero(c,cx,by,s,pose,ph,f,acc,alpha){
-  c.save();c.globalAlpha=alpha==null?1:alpha;c.lineCap='round';c.lineJoin='round';
-  c.translate(cx,by);c.scale(1.12,1.12);c.translate(-cx,-by); // чуть крупнее клетки по ширине — так его лучше видно
-  const sw=Math.sin(ph*TAU),lw=Math.max(1.8,s*.1);
-  const hipY=by-s*.27,shY=by-s*.53,headY=by-s*.73;
-  // ноги
-  c.strokeStyle='#3a2630';c.lineWidth=lw*1.15;c.beginPath();
-  if(pose==='run'){c.moveTo(cx,hipY);c.lineTo(cx+sw*s*.16,by-s*.02);c.moveTo(cx,hipY);c.lineTo(cx-sw*s*.16,by-s*.02)}
-  else if(pose==='climb'||pose==='ladder'){const a=pose==='climb'?sw:0;c.moveTo(cx-s*.07,hipY);c.lineTo(cx-s*.12,by-s*.06-a*s*.08);c.moveTo(cx+s*.07,hipY);c.lineTo(cx+s*.12,by-s*.06+a*s*.08)}
-  else if(pose==='hang'||pose==='rope'||pose==='fall'){const a=pose==='rope'?sw*.08:0;c.moveTo(cx-s*.05,hipY);c.lineTo(cx-s*.1-a*s,by-s*.04);c.moveTo(cx+s*.05,hipY);c.lineTo(cx+s*.1+a*s,by-s*.04)}
-  else{c.moveTo(cx-s*.06,hipY);c.lineTo(cx-s*.08,by-s*.02);c.moveTo(cx+s*.06,hipY);c.lineTo(cx+s*.08,by-s*.02)}
-  c.stroke();
-  // руки
-  c.strokeStyle='#f1dcc4';c.lineWidth=lw;c.beginPath();
-  if(pose==='climb'||pose==='ladder'){const a=pose==='climb'?sw:0;c.moveTo(cx-s*.1,shY);c.lineTo(cx-s*.18,shY-s*.2+a*s*.1);c.moveTo(cx+s*.1,shY);c.lineTo(cx+s*.18,shY-s*.2-a*s*.1)}
-  else if(pose==='hang'||pose==='rope'){c.moveTo(cx-s*.08,shY);c.lineTo(cx-s*.12,by-s*.86);c.moveTo(cx+s*.08,shY);c.lineTo(cx+s*.12,by-s*.86)}
-  else if(pose==='fall'){c.moveTo(cx-s*.1,shY);c.lineTo(cx-s*.26,shY-s*.18);c.moveTo(cx+s*.1,shY);c.lineTo(cx+s*.26,shY-s*.18)}
-  else if(pose==='dig'){c.moveTo(cx,shY);c.lineTo(cx+f*s*.26,shY+s*.12+sw*s*.05)}
-  else if(pose==='run'){c.moveTo(cx,shY);c.lineTo(cx-sw*s*.17,shY+s*.17);c.moveTo(cx,shY);c.lineTo(cx+sw*s*.17,shY+s*.17)}
-  else{c.moveTo(cx-s*.1,shY);c.lineTo(cx-s*.14,shY+s*.2);c.moveTo(cx+s*.1,shY);c.lineTo(cx+s*.14,shY+s*.2)}
-  c.stroke();
-  if(pose==='dig'){ // кирка
-    const hx=cx+f*s*.26,hy=shY+s*.12+sw*s*.05;
-    c.strokeStyle='#8a5a30';c.lineWidth=lw*.9;c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+f*s*.1,hy+s*.12);c.stroke();
-    c.strokeStyle='#cfd6e0';c.lineWidth=lw;c.beginPath();c.moveTo(hx+f*s*.02,hy+s*.16);c.quadraticCurveTo(hx+f*s*.14,hy+s*.08,hx+f*s*.2,hy+s*.18);c.stroke();
-  }
-  // туловище
-  c.fillStyle=acc;rr(c,cx-s*.15,shY-s*.04,s*.3,s*.32,s*.1);c.fill();
-  c.fillStyle='rgba(0,0,0,.18)';c.fillRect(cx-s*.15,hipY-s*.04,s*.3,s*.05);
-  // голова
-  c.fillStyle='#f6e8d6';c.beginPath();c.arc(cx,headY,s*.15,0,TAU);c.fill();
-  c.fillStyle='rgba(255,120,120,.35)';c.beginPath();c.arc(cx+f*s*.03-s*.07,headY+s*.05,s*.03,0,TAU);c.arc(cx+f*s*.03+s*.07,headY+s*.05,s*.03,0,TAU);c.fill();
-  const up=pose==='climb'||pose==='ladder'?-s*.02:0;
-  c.fillStyle='#2a1a1e';c.beginPath();c.arc(cx+f*s*.05-s*.045,headY+up,s*.025,0,TAU);c.arc(cx+f*s*.05+s*.045,headY+up,s*.025,0,TAU);c.fill();
-  // каска с фонарём
-  c.fillStyle='#e8b83a';c.beginPath();c.arc(cx,headY-s*.03,s*.16,Math.PI,0);c.closePath();c.fill();
-  c.fillStyle='#c6921c';c.fillRect(cx-s*.19,headY-s*.04,s*.38,s*.035);
-  c.fillStyle='#fff6c8';c.shadowColor='#ffe38a';c.shadowBlur=s*.3;c.beginPath();c.arc(cx+f*s*.08,headY-s*.11,s*.045,0,TAU);c.fill();
+  const sn=Math.sin(ph*TAU),mx=Math.max;
+  if(pose==='ladder'){pose='climb';ph=0}
+  if(pose==='rope')pose='hang';
+  const k=pose==='climb'||pose==='hang'?sn:0;
+  // углы от вертикали вниз, плюс — вперёд; [угол бедра или плеча, сгиб колена или локтя]
+  const P={
+    run:{lean:.14,l:[[.5*sn,.25+.45*mx(0,-sn)],[-.5*sn,.25+.45*mx(0,sn)]],a:[[-.6*sn,.4+.8*mx(0,-sn)],[.6*sn,.4+.8*mx(0,sn)]]},
+    climb:{lean:.05,l:[[.45+.4*k,1.1],[.45-.4*k,1.1]],a:[[2.6+.25*k,.3],[2.6-.25*k,.3]]},
+    hang:{lean:0,l:[[.12+.08*k,.2],[-.08+.08*k,.2]],a:[[2.95,0],[3.33,0]]},
+    fall:{lean:-.05,l:[[.35,.8],[-.25,.4]],a:[[2.3,.3],[-2.3,-.3]]},
+    dig:{lean:.35,l:[[.45,.35],[-.35,.15]],a:[[.95+.35*sn,.45],[.75+.35*sn,.55]]}
+  }[pose]||{lean:0,l:[[.08,.05],[-.08,.05]],a:[[.15,.15],[-.15,.15]]};
+  const X=v=>cx+f*v*s,Y=v=>by+v*s;
+  const hip=[0,-.38],neck=[Math.sin(P.lean)*.27,hip[1]-Math.cos(P.lean)*.27];
+  const sh=[neck[0]-Math.sin(P.lean)*.04,neck[1]+Math.cos(P.lean)*.04];
+  const seg=(o,a,L)=>[o[0]+Math.sin(a)*L,o[1]+Math.cos(a)*L];
+  const limbs=(arr,o,L1,L2,sign)=>arr.map(([a,b])=>{const kn=seg(o,a,L1);return[o,kn,seg(kn,a+sign*b,L2)]});
+  const legs=limbs(P.l,hip,.19,.19,-1),arms=limbs(P.a,sh,.15,.14,1);
+  const A=alpha==null?1:alpha;
+  c.save();c.strokeStyle=c.fillStyle=INK;c.lineCap='round';c.lineJoin='round';
+  c.translate(cx,by);c.scale(1.12,1.12);c.translate(-cx,-by); // чуть крупнее — на телефоне клетка маленькая
+  c.shadowColor='rgba(0,0,0,.35)';c.shadowBlur=s*.06;c.shadowOffsetY=s*.02;
+  const line=(w,...pts)=>{c.lineWidth=w*s;c.beginPath();c.moveTo(X(pts[0][0]),Y(pts[0][1]));for(const q of pts.slice(1))c.lineTo(X(q[0]),Y(q[1]));c.stroke()};
+  c.globalAlpha=A*.55;line(.1,...arms[1]);line(.12,...legs[1]);c.globalAlpha=A;
+  line(.18,hip,neck);
+  line(.12,...legs[0]);
+  const head=[neck[0]+Math.sin(P.lean)*.15,neck[1]-Math.cos(P.lean)*.15];
+  c.beginPath();c.arc(X(head[0]),Y(head[1]),.1*s,0,TAU);c.fill();
+  if(pose==='dig'){ // кирка: рукоять от рук вперёд-вниз, на конце изогнутая головка поперёк
+    const h=arms[0][2],E=[h[0]+.2,h[1]+.18],n=[-.67,.74];
+    line(.06,h,E);c.lineWidth=.07*s;c.beginPath();c.moveTo(X(E[0]-.13*n[0]),Y(E[1]-.13*n[1]));
+    c.quadraticCurveTo(X(E[0]+.06),Y(E[1]+.05),X(E[0]+.13*n[0]),Y(E[1]+.13*n[1]));c.stroke()}
+  line(.1,...arms[0]);
   c.restore();
 }
 // ---------- страж-тень ----------
